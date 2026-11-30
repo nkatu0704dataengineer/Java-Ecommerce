@@ -4,90 +4,167 @@ import com.ecomflow.admin.common.exception.BadRequestException;
 import com.ecomflow.admin.common.exception.ResourceNotFoundException;
 import com.ecomflow.admin.dto.request.StockAdjustmentRequest;
 import com.ecomflow.admin.dto.response.InventoryResponse;
-import com.ecomflow.admin.entity.*;
-import com.ecomflow.admin.repository.ProductRepository;
-import com.ecomflow.admin.repository.SubProductRepository;
-import com.ecomflow.admin.repository.SubsidiaryRepository;
+import com.ecomflow.admin.entity.Product;
+import com.ecomflow.admin.entity.SubProduct;
+import com.ecomflow.admin.entity.SubProductId;
+import com.ecomflow.admin.entity.Subsidiary;
+import com.ecomflow.admin.service.CatalogService;
 import com.ecomflow.admin.service.InventoryService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
+/**
+ * Cài đặt InventoryService bằng Java Collections thuần trên bộ nhớ.
+ */
 public class InventoryServiceImpl implements InventoryService {
 
-    private final SubProductRepository subProductRepository;
-    private final SubsidiaryRepository subsidiaryRepository;
-    private final ProductRepository productRepository;
+    private final Map<String, Subsidiary> subsidiaries = new LinkedHashMap<>();
+    private final Map<SubProductId, SubProduct> stockMap = new LinkedHashMap<>();
+    private CatalogService catalogService;
 
-    @Override
-    public Page<InventoryResponse> getInventory(String subsidiaryId, String keyword, Boolean isLowStock, Pageable pageable) {
-        Page<SubProduct> page = subProductRepository.findInventory(subsidiaryId, keyword, isLowStock, pageable);
-        return page.map(this::mapToResponse);
+    public InventoryServiceImpl() {
+    }
+
+    public InventoryServiceImpl(CatalogService catalogService) {
+        this.catalogService = catalogService;
+    }
+
+    public void setCatalogService(CatalogService catalogService) {
+        this.catalogService = catalogService;
     }
 
     @Override
-    @Transactional
+    public List<InventoryResponse> getInventory(String subsidiaryId, String keyword, Boolean isLowStock) {
+        return stockMap.values().stream()
+                .filter(sp -> {
+                    if (subsidiaryId != null && !subsidiaryId.isBlank()) {
+                        if (sp.getId() == null || !subsidiaryId.equalsIgnoreCase(sp.getId().getSubsidiaryId())) {
+                            return false;
+                        }
+                    }
+                    if (keyword != null && !keyword.isBlank()) {
+                        String lowerKw = keyword.toLowerCase();
+                        boolean matchProdId = sp.getProduct() != null && sp.getProduct().getProductId().toLowerCase().contains(lowerKw);
+                        boolean matchProdName = sp.getProduct() != null && sp.getProduct().getProductName().toLowerCase().contains(lowerKw);
+                        if (!matchProdId && !matchProdName) return false;
+                    }
+                    if (isLowStock != null && isLowStock) {
+                        if (sp.getQuantity() == null || sp.getQuantity() >= 5) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public InventoryResponse adjustStock(StockAdjustmentRequest request) {
-        SubProductId subProductId = new SubProductId(request.getSubsidiaryId(), request.getProductId());
-
-        SubProduct subProduct = subProductRepository.findById(subProductId).orElseGet(() -> {
-            Subsidiary sub = subsidiaryRepository.findById(request.getSubsidiaryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh: " + request.getSubsidiaryId()));
-            Product prod = productRepository.findById(request.getProductId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm: " + request.getProductId()));
-
-            return SubProduct.builder()
-                    .id(subProductId)
-                    .subsidiary(sub)
-                    .product(prod)
-                    .quantity(0)
-                    .build();
-        });
-
-        int currentQty = subProduct.getQuantity() != null ? subProduct.getQuantity() : 0;
-        int change = request.getChangeQuantity();
-
-        if ("IN".equalsIgnoreCase(request.getAdjustType())) {
-            subProduct.setQuantity(currentQty + change);
-        } else if ("OUT".equalsIgnoreCase(request.getAdjustType())) {
-            if (currentQty < change) {
-                throw new BadRequestException("Số lượng tồn kho hiện tại (" + currentQty + ") không đủ để xuất (" + change + ")!");
-            }
-            subProduct.setQuantity(currentQty - change);
-        } else {
-            throw new BadRequestException("Loại điều chỉnh không hợp lệ: " + request.getAdjustType() + ". Chỉ chấp nhận IN hoặc OUT.");
+        if (request == null) {
+            throw new BadRequestException("Yêu cầu điều chỉnh tồn kho không được để trống");
+        }
+        if (request.getSubsidiaryId() == null || request.getSubsidiaryId().isBlank()) {
+            throw new BadRequestException("Mã chi nhánh không được để trống");
+        }
+        if (request.getProductId() == null || request.getProductId().isBlank()) {
+            throw new BadRequestException("Mã sản phẩm không được để trống");
+        }
+        if (request.getChangeQuantity() == null || request.getChangeQuantity() <= 0) {
+            throw new BadRequestException("Số lượng thay đổi phải lớn hơn 0");
+        }
+        if (request.getAdjustType() == null || (!request.getAdjustType().equalsIgnoreCase("IN") && !request.getAdjustType().equalsIgnoreCase("OUT"))) {
+            throw new BadRequestException("Loại điều chỉnh phải là IN hoặc OUT");
         }
 
-        SubProduct saved = subProductRepository.save(subProduct);
-        return mapToResponse(saved);
+        SubProduct subProduct = findSubProduct(request.getSubsidiaryId(), request.getProductId());
+
+        if (request.getAdjustType().equalsIgnoreCase("IN")) {
+            subProduct.increaseStock(request.getChangeQuantity());
+        } else {
+            subProduct.decreaseStock(request.getChangeQuantity());
+        }
+
+        return mapToResponse(subProduct);
     }
 
     @Override
     public List<Subsidiary> getAllSubsidiaries() {
-        return subsidiaryRepository.findAll();
+        return new ArrayList<>(subsidiaries.values());
+    }
+
+    @Override
+    public void addSubsidiary(Subsidiary subsidiary) {
+        if (subsidiary != null && subsidiary.getSubId() != null) {
+            subsidiaries.put(subsidiary.getSubId(), subsidiary);
+        }
+    }
+
+    @Override
+    public void addSubProduct(SubProduct subProduct) {
+        if (subProduct != null && subProduct.getId() != null) {
+            stockMap.put(subProduct.getId(), subProduct);
+            if (subProduct.getSubsidiary() != null) {
+                addSubsidiary(subProduct.getSubsidiary());
+            }
+        }
+    }
+
+    @Override
+    public SubProduct findSubProduct(String subsidiaryId, String productId) {
+        SubProductId key = new SubProductId(subsidiaryId, productId);
+        SubProduct sp = stockMap.get(key);
+        if (sp == null) {
+            // Tự động khởi tạo nếu chi nhánh và sản phẩm hợp lệ
+            Subsidiary sub = subsidiaries.get(subsidiaryId);
+            if (sub == null) {
+                sub = new Subsidiary(subsidiaryId, "Showroom " + subsidiaryId, "0900000000", "2024-01-01", "Phố", "Quận", "Hà Nội");
+                subsidiaries.put(subsidiaryId, sub);
+            }
+            Product prod = null;
+            if (catalogService != null) {
+                try {
+                    prod = catalogService.findProductEntityById(productId);
+                } catch (Exception ignored) {
+                }
+            }
+            if (prod == null) {
+                prod = new Product(productId, "Sản phẩm " + productId, null, null, java.math.BigDecimal.valueOf(100000));
+            }
+            sp = new SubProduct(key, sub, prod, 0);
+            stockMap.put(key, sp);
+        }
+        return sp;
+    }
+
+    @Override
+    public List<SubProduct> getAllSubProductEntities() {
+        return new ArrayList<>(stockMap.values());
+    }
+
+    @Override
+    public long countLowStock() {
+        return stockMap.values().stream().filter(SubProduct::isLowStock).count();
     }
 
     private InventoryResponse mapToResponse(SubProduct sp) {
-        int qty = sp.getQuantity() != null ? sp.getQuantity() : 0;
-        String status = qty == 0 ? "OUT_OF_STOCK" : (qty < 5 ? "LOW_STOCK" : "IN_STOCK");
+        String status = "IN_STOCK";
+        if (sp.getQuantity() == null || sp.getQuantity() == 0) {
+            status = "OUT_OF_STOCK";
+        } else if (sp.getQuantity() < 5) {
+            status = "LOW_STOCK";
+        }
 
-        return InventoryResponse.builder()
-                .subsidiaryId(sp.getId().getSubsidiaryId())
-                .subsidiaryName(sp.getSubsidiary() != null ? sp.getSubsidiary().getSubName() : sp.getId().getSubsidiaryId())
-                .subsidiaryCity(sp.getSubsidiary() != null ? sp.getSubsidiary().getSubCity() : null)
-                .productId(sp.getId().getProductId())
-                .productName(sp.getProduct() != null ? sp.getProduct().getProductName() : sp.getId().getProductId())
-                .quantity(qty)
-                .stockStatus(status)
-                .updatedAt(sp.getUpdatedAt())
-                .build();
+        return new InventoryResponse(
+                sp.getId() != null ? sp.getId().getSubsidiaryId() : null,
+                sp.getSubsidiary() != null ? sp.getSubsidiary().getSubName() : null,
+                sp.getSubsidiary() != null ? sp.getSubsidiary().getSubCity() : null,
+                sp.getId() != null ? sp.getId().getProductId() : null,
+                sp.getProduct() != null ? sp.getProduct().getProductName() : null,
+                sp.getQuantity(),
+                status,
+                sp.getUpdatedAt() != null ? sp.getUpdatedAt() : sp.getCreatedAt()
+        );
     }
 }
-

@@ -1,18 +1,24 @@
 package com.ecomflow.admin.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+/**
+ * DTO yêu cầu phản hồi đánh giá của khách hàng.
+ */
 public class ReviewReplyRequest {
 
-    @NotBlank(message = "Nội dung phản hồi CSKH không được để trống")
     private String replyMessage;
-}
 
+    public ReviewReplyRequest() {
+    }
+
+    public ReviewReplyRequest(String replyMessage) {
+        this.replyMessage = replyMessage;
+    }
+
+    public String getReplyMessage() {
+        return replyMessage;
+    }
+
+    public void setReplyMessage(String replyMessage) {
+        this.replyMessage = replyMessage;
+    }
+}

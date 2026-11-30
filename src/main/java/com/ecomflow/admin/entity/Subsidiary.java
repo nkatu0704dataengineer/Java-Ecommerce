@@ -1,46 +1,94 @@
 package com.ecomflow.admin.entity;
 
 import com.ecomflow.admin.common.BaseAuditEntity;
-import jakarta.persistence.*;
-import lombok.*;
+import java.util.Objects;
 
 /**
- * Entity ánh xạ bảng dbo.subsidiaries (51 chi nhánh/showroom trên toàn quốc)
+ * Lớp thực thể Subsidiary theo mô hình Java OOP thuần.
+ * Đại diện cho chi nhánh / showroom của chuỗi bán lẻ EcomFlow.
  */
-@Entity
-@Table(name = "subsidiaries")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class Subsidiary extends BaseAuditEntity {
 
-    @Id
-    @Column(name = "sub_id", length = 32, nullable = false)
     private String subId;
-
-    @Column(name = "sub_name", length = 150, nullable = false)
     private String subName;
-
-    @Column(name = "phone_number", length = 15)
     private String phoneNumber;
-
-    @Column(name = "establishment_date", length = 50)
     private String establishmentDate;
-
-    @Column(name = "sub_street", length = 255)
     private String subStreet;
-
-    @Column(name = "sub_district", length = 100)
     private String subDistrict;
-
-    @Column(name = "sub_city", length = 100, nullable = false)
     private String subCity;
 
-    /**
-     * Phương thức helper trả về địa chỉ đầy đủ của chi nhánh
-     */
+    public Subsidiary() {
+        super();
+    }
+
+    public Subsidiary(String subId, String subName, String phoneNumber, String establishmentDate,
+                      String subStreet, String subDistrict, String subCity) {
+        super();
+        this.subId = subId;
+        this.subName = subName;
+        this.phoneNumber = phoneNumber;
+        this.establishmentDate = establishmentDate;
+        this.subStreet = subStreet;
+        this.subDistrict = subDistrict;
+        this.subCity = subCity;
+    }
+
+    public String getSubId() {
+        return subId;
+    }
+
+    public void setSubId(String subId) {
+        this.subId = subId;
+    }
+
+    public String getSubName() {
+        return subName;
+    }
+
+    public void setSubName(String subName) {
+        this.subName = subName;
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
+    }
+
+    public String getEstablishmentDate() {
+        return establishmentDate;
+    }
+
+    public void setEstablishmentDate(String establishmentDate) {
+        this.establishmentDate = establishmentDate;
+    }
+
+    public String getSubStreet() {
+        return subStreet;
+    }
+
+    public void setSubStreet(String subStreet) {
+        this.subStreet = subStreet;
+    }
+
+    public String getSubDistrict() {
+        return subDistrict;
+    }
+
+    public void setSubDistrict(String subDistrict) {
+        this.subDistrict = subDistrict;
+    }
+
+    public String getSubCity() {
+        return subCity;
+    }
+
+    public void setSubCity(String subCity) {
+        this.subCity = subCity;
+    }
+
     public String getFullAddress() {
         StringBuilder sb = new StringBuilder();
         if (subStreet != null && !subStreet.isBlank()) sb.append(subStreet);
@@ -54,5 +102,27 @@ public class Subsidiary extends BaseAuditEntity {
         }
         return sb.toString();
     }
-}
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Subsidiary that = (Subsidiary) o;
+        return Objects.equals(subId, that.subId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(subId);
+    }
+
+    @Override
+    public String toString() {
+        return "Subsidiary{" +
+                "subId='" + subId + '\'' +
+                ", subName='" + subName + '\'' +
+                ", subCity='" + subCity + '\'' +
+                ", phoneNumber='" + phoneNumber + '\'' +
+                '}';
+    }
+}

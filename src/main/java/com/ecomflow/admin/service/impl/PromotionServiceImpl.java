@@ -4,84 +4,85 @@ import com.ecomflow.admin.common.exception.BadRequestException;
 import com.ecomflow.admin.common.exception.ResourceNotFoundException;
 import com.ecomflow.admin.dto.request.AssignProductPromotionRequest;
 import com.ecomflow.admin.dto.response.PromotionResponse;
-import com.ecomflow.admin.entity.Product;
 import com.ecomflow.admin.entity.ProductSale;
 import com.ecomflow.admin.entity.ProductSaleId;
 import com.ecomflow.admin.entity.ProgramSale;
-import com.ecomflow.admin.repository.ProductRepository;
-import com.ecomflow.admin.repository.ProductSaleRepository;
-import com.ecomflow.admin.repository.ProgramSaleRepository;
 import com.ecomflow.admin.service.PromotionService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
 
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
+/**
+ * Cài đặt PromotionService bằng Java Collections thuần trên bộ nhớ.
+ */
 public class PromotionServiceImpl implements PromotionService {
 
-    private final ProgramSaleRepository programSaleRepository;
-    private final ProductSaleRepository productSaleRepository;
-    private final ProductRepository productRepository;
+    private final Map<String, ProgramSale> promotions = new LinkedHashMap<>();
+    private final Map<ProductSaleId, ProductSale> assignedProducts = new LinkedHashMap<>();
 
-    @Override
-    public Page<PromotionResponse> getPromotions(Pageable pageable) {
-        Page<ProgramSale> page = programSaleRepository.findAll(pageable);
-        LocalDate today = LocalDate.now();
-
-        return page.map(ps -> {
-            String status = "SCHEDULED";
-            if (!today.isBefore(ps.getStartDate()) && !today.isAfter(ps.getEndDate())) {
-                status = "ACTIVE";
-            } else if (today.isAfter(ps.getEndDate())) {
-                status = "EXPIRED";
-            }
-
-            int count = productSaleRepository.findByIdSaleId(ps.getSaleId()).size();
-
-            return PromotionResponse.builder()
-                    .saleId(ps.getSaleId())
-                    .saleName(ps.getSaleName())
-                    .discountValue(ps.getDiscountValue())
-                    .minOrderValue(ps.getMinOrderValue())
-                    .startDate(ps.getStartDate())
-                    .endDate(ps.getEndDate())
-                    .status(status)
-                    .assignedProductsCount(count)
-                    .build();
-        });
+    public PromotionServiceImpl() {
     }
 
     @Override
-    @Transactional
+    public List<PromotionResponse> getPromotions() {
+        return promotions.values().stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public void assignProductToPromotion(AssignProductPromotionRequest request) {
-        ProgramSale sale = programSaleRepository.findById(request.getSaleId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chiến dịch khuyến mãi: " + request.getSaleId()));
-
-        Product product = productRepository.findById(request.getProductId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm: " + request.getProductId()));
-
-        ProductSaleId id = new ProductSaleId(product.getProductId(), sale.getSaleId());
-        if (productSaleRepository.existsById(id)) {
-            throw new BadRequestException("Sản phẩm đã được gán vào chiến dịch này trước đó!");
+        if (request == null) {
+            throw new BadRequestException("Dữ liệu gán khuyến mãi không được để trống");
+        }
+        if (request.getSaleId() == null || request.getSaleId().isBlank()) {
+            throw new BadRequestException("Mã chiến dịch không được để trống");
+        }
+        if (request.getProductId() == null || request.getProductId().isBlank()) {
+            throw new BadRequestException("Mã sản phẩm không được để trống");
         }
 
-        String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        ProductSale ps = ProductSale.builder()
-                .id(id)
-                .product(product)
-                .programSale(sale)
-                .createdAt(now)
-                .build();
+        ProgramSale sale = findProgramSaleEntityById(request.getSaleId());
+        ProductSaleId id = new ProductSaleId(request.getProductId(), request.getSaleId());
+        ProductSale productSale = new ProductSale(id, null, sale);
+        assignedProducts.put(id, productSale);
+    }
 
-        productSaleRepository.save(ps);
+    @Override
+    public void addProgramSale(ProgramSale sale) {
+        if (sale != null && sale.getSaleId() != null) {
+            promotions.put(sale.getSaleId(), sale);
+        }
+    }
+
+    @Override
+    public ProgramSale findProgramSaleEntityById(String saleId) {
+        ProgramSale sale = promotions.get(saleId);
+        if (sale == null) {
+            throw new ResourceNotFoundException("Không tìm thấy chương trình khuyến mãi với mã: " + saleId);
+        }
+        return sale;
+    }
+
+    @Override
+    public List<ProgramSale> getAllProgramSaleEntities() {
+        return new ArrayList<>(promotions.values());
+    }
+
+    private PromotionResponse mapToResponse(ProgramSale s) {
+        int count = (int) assignedProducts.keySet().stream()
+                .filter(id -> s.getSaleId().equalsIgnoreCase(id.getSaleId()))
+                .count();
+
+        return new PromotionResponse(
+                s.getSaleId(),
+                s.getSaleName(),
+                s.getDiscountValue(),
+                s.getMinOrderValue(),
+                s.getStartDate(),
+                s.getEndDate(),
+                s.getStatus(),
+                count
+        );
     }
 }
-

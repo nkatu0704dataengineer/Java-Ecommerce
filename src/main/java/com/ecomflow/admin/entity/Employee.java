@@ -1,66 +1,179 @@
 package com.ecomflow.admin.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
+import com.ecomflow.admin.common.BaseAuditEntity;
+import java.util.Objects;
 
 /**
- * Entity ánh xạ bảng dbo.employees (409 nhân viên trực thuộc các chi nhánh)
+ * Lớp thực thể Employee theo mô hình Java OOP thuần.
+ * Đại diện cho nhân viên làm việc tại các chi nhánh EcomFlow.
  */
-@Entity
-@Table(name = "employees")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class Employee {
+public class Employee extends BaseAuditEntity {
 
-    @Id
-    @Column(name = "employee_id", length = 32, nullable = false)
     private String employeeId;
-
-    @Column(name = "last_name", length = 50, nullable = false)
     private String lastName;
-
-    @Column(name = "first_name", length = 50, nullable = false)
     private String firstName;
-
-    @Column(name = "gender", length = 10)
     private String gender;
-
-    @Column(name = "phone", length = 15)
     private String phone;
-
-    @Column(name = "email", length = 100, nullable = false)
     private String email;
-
-    @Column(name = "born", length = 50)
     private String born;
-
-    @Column(name = "address", length = 255)
     private String address;
-
-    @Column(name = "recruited_at", length = 50, nullable = false)
     private String recruitedAt;
-
-    @Column(name = "username", length = 50, nullable = false)
     private String username;
-
-    @Column(name = "password", length = 255, nullable = false)
     private String password;
-
-    @Column(name = "role", length = 50, nullable = false)
     private String role;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "subsidiary_id", referencedColumnName = "sub_id", nullable = false)
     private Subsidiary subsidiary;
 
-    @Column(name = "ingestion_time", length = 50)
-    private String ingestionTime;
+    public Employee() {
+        super();
+    }
+
+    public Employee(String employeeId, String lastName, String firstName, String gender, String phone,
+                    String email, String born, String address, String recruitedAt, String username,
+                    String password, String role, Subsidiary subsidiary) {
+        super();
+        this.employeeId = employeeId;
+        this.lastName = lastName;
+        this.firstName = firstName;
+        this.gender = gender;
+        this.phone = phone;
+        this.email = email;
+        this.born = born;
+        this.address = address;
+        this.recruitedAt = recruitedAt;
+        this.username = username;
+        this.password = password;
+        this.role = role;
+        this.subsidiary = subsidiary;
+    }
+
+    public String getEmployeeId() {
+        return employeeId;
+    }
+
+    public void setEmployeeId(String employeeId) {
+        this.employeeId = employeeId;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getGender() {
+        return gender;
+    }
+
+    public void setGender(String gender) {
+        this.gender = gender;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getBorn() {
+        return born;
+    }
+
+    public void setBorn(String born) {
+        this.born = born;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public String getRecruitedAt() {
+        return recruitedAt;
+    }
+
+    public void setRecruitedAt(String recruitedAt) {
+        this.recruitedAt = recruitedAt;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
+    }
+
+    public Subsidiary getSubsidiary() {
+        return subsidiary;
+    }
+
+    public void setSubsidiary(Subsidiary subsidiary) {
+        this.subsidiary = subsidiary;
+    }
 
     public String getFullName() {
-        return lastName + " " + firstName;
+        return (lastName != null ? lastName : "") + " " + (firstName != null ? firstName : "");
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Employee employee = (Employee) o;
+        return Objects.equals(employeeId, employee.employeeId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(employeeId);
+    }
+
+    @Override
+    public String toString() {
+        return "Employee{" +
+                "employeeId='" + employeeId + '\'' +
+                ", fullName='" + getFullName() + '\'' +
+                ", email='" + email + '\'' +
+                ", role='" + role + '\'' +
+                '}';
     }
 }
-

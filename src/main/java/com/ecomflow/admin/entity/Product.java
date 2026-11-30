@@ -1,81 +1,260 @@
 package com.ecomflow.admin.entity;
 
 import com.ecomflow.admin.common.BaseAuditEntity;
-import jakarta.persistence.*;
-import lombok.*;
-
 import java.math.BigDecimal;
+import java.util.Objects;
 
 /**
- * Entity ánh xạ bảng dbo.products (712 sản phẩm gốc với đầy đủ thông số logistics)
+ * Lớp thực thể Product theo mô hình Java OOP thuần.
+ * Quản lý thông tin chi tiết sản phẩm, danh mục, thương hiệu và thông số logistics.
  */
-@Entity
-@Table(name = "products")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class Product extends BaseAuditEntity {
 
-    @Id
-    @Column(name = "product_id", length = 32, nullable = false)
     private String productId;
-
-    @Column(name = "product_version", length = 50)
     private String productVersion;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "brand_id", referencedColumnName = "brand_id", nullable = false)
     private Brand brand;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id", referencedColumnName = "cate_id", nullable = false)
     private Category category;
-
-    @Column(name = "product_name", length = 255, nullable = false)
     private String productName;
-
-    @Column(name = "product_description", columnDefinition = "NVARCHAR(MAX)")
     private String productDescription;
-
-    @Column(name = "product_status", length = 30, nullable = false)
     private String productStatus;
-
-    @Column(name = "product_rating", precision = 5, scale = 2)
     private BigDecimal productRating;
-
-    @Column(name = "review_count")
     private Integer reviewCount;
-
-    @Column(name = "product_listprice", precision = 18, scale = 2, nullable = false)
     private BigDecimal productListprice;
-
-    @Column(name = "product_weight_g")
     private Double productWeightG;
-
-    @Column(name = "product_length_cm")
     private Double productLengthCm;
-
-    @Column(name = "product_height_cm")
     private Double productHeightCm;
-
-    @Column(name = "product_width_cm")
     private Double productWidthCm;
-
-    @Column(name = "product_volume_cm3")
     private Double productVolumeCm3;
-
-    @Column(name = "product_density_g_cm3")
     private Double productDensityGCm3;
-
-    @Column(name = "product_photos_link", columnDefinition = "NVARCHAR(MAX)")
     private String productPhotosLink;
-
-    @Column(name = "product_photos_qty")
     private Integer productPhotosQty;
-
-    @OneToOne(mappedBy = "product", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private ProductScore score;
-}
 
+    public Product() {
+        super();
+        this.productStatus = "ACTIVE";
+        this.productRating = new BigDecimal("5.0");
+        this.reviewCount = 0;
+        this.productListprice = BigDecimal.ZERO;
+    }
+
+    public Product(String productId, String productName, Category category, Brand brand, BigDecimal productListprice) {
+        super();
+        this.productId = productId;
+        this.productName = productName;
+        this.category = category;
+        this.brand = brand;
+        this.productListprice = productListprice != null ? productListprice : BigDecimal.ZERO;
+        this.productStatus = "ACTIVE";
+        this.productRating = new BigDecimal("5.0");
+        this.reviewCount = 0;
+        this.score = new ProductScore(productId, this, 0, new BigDecimal("5.0"));
+    }
+
+    public Product(String productId, String productVersion, Brand brand, Category category,
+                   String productName, String productDescription, String productStatus,
+                   BigDecimal productRating, Integer reviewCount, BigDecimal productListprice,
+                   Double productWeightG, Double productLengthCm, Double productHeightCm,
+                   Double productWidthCm, Double productVolumeCm3, Double productDensityGCm3,
+                   String productPhotosLink, Integer productPhotosQty, ProductScore score) {
+        super();
+        this.productId = productId;
+        this.productVersion = productVersion;
+        this.brand = brand;
+        this.category = category;
+        this.productName = productName;
+        this.productDescription = productDescription;
+        this.productStatus = productStatus != null ? productStatus : "ACTIVE";
+        this.productRating = productRating != null ? productRating : new BigDecimal("5.0");
+        this.reviewCount = reviewCount != null ? reviewCount : 0;
+        this.productListprice = productListprice != null ? productListprice : BigDecimal.ZERO;
+        this.productWeightG = productWeightG;
+        this.productLengthCm = productLengthCm;
+        this.productHeightCm = productHeightCm;
+        this.productWidthCm = productWidthCm;
+        this.productVolumeCm3 = productVolumeCm3;
+        this.productDensityGCm3 = productDensityGCm3;
+        this.productPhotosLink = productPhotosLink;
+        this.productPhotosQty = productPhotosQty;
+        this.score = score;
+    }
+
+    public String getProductId() {
+        return productId;
+    }
+
+    public void setProductId(String productId) {
+        this.productId = productId;
+    }
+
+    public String getProductVersion() {
+        return productVersion;
+    }
+
+    public void setProductVersion(String productVersion) {
+        this.productVersion = productVersion;
+    }
+
+    public Brand getBrand() {
+        return brand;
+    }
+
+    public void setBrand(Brand brand) {
+        this.brand = brand;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public void setProductName(String productName) {
+        this.productName = productName;
+    }
+
+    public String getProductDescription() {
+        return productDescription;
+    }
+
+    public void setProductDescription(String productDescription) {
+        this.productDescription = productDescription;
+    }
+
+    public String getProductStatus() {
+        return productStatus;
+    }
+
+    public void setProductStatus(String productStatus) {
+        this.productStatus = productStatus;
+    }
+
+    public BigDecimal getProductRating() {
+        return productRating;
+    }
+
+    public void setProductRating(BigDecimal productRating) {
+        this.productRating = productRating;
+    }
+
+    public Integer getReviewCount() {
+        return reviewCount;
+    }
+
+    public void setReviewCount(Integer reviewCount) {
+        this.reviewCount = reviewCount;
+    }
+
+    public BigDecimal getProductListprice() {
+        return productListprice;
+    }
+
+    public void setProductListprice(BigDecimal productListprice) {
+        this.productListprice = productListprice;
+    }
+
+    public Double getProductWeightG() {
+        return productWeightG;
+    }
+
+    public void setProductWeightG(Double productWeightG) {
+        this.productWeightG = productWeightG;
+    }
+
+    public Double getProductLengthCm() {
+        return productLengthCm;
+    }
+
+    public void setProductLengthCm(Double productLengthCm) {
+        this.productLengthCm = productLengthCm;
+    }
+
+    public Double getProductHeightCm() {
+        return productHeightCm;
+    }
+
+    public void setProductHeightCm(Double productHeightCm) {
+        this.productHeightCm = productHeightCm;
+    }
+
+    public Double getProductWidthCm() {
+        return productWidthCm;
+    }
+
+    public void setProductWidthCm(Double productWidthCm) {
+        this.productWidthCm = productWidthCm;
+    }
+
+    public Double getProductVolumeCm3() {
+        return productVolumeCm3;
+    }
+
+    public void setProductVolumeCm3(Double productVolumeCm3) {
+        this.productVolumeCm3 = productVolumeCm3;
+    }
+
+    public Double getProductDensityGCm3() {
+        return productDensityGCm3;
+    }
+
+    public void setProductDensityGCm3(Double productDensityGCm3) {
+        this.productDensityGCm3 = productDensityGCm3;
+    }
+
+    public String getProductPhotosLink() {
+        return productPhotosLink;
+    }
+
+    public void setProductPhotosLink(String productPhotosLink) {
+        this.productPhotosLink = productPhotosLink;
+    }
+
+    public Integer getProductPhotosQty() {
+        return productPhotosQty;
+    }
+
+    public void setProductPhotosQty(Integer productPhotosQty) {
+        this.productPhotosQty = productPhotosQty;
+    }
+
+    public ProductScore getScore() {
+        return score;
+    }
+
+    public void setScore(ProductScore score) {
+        this.score = score;
+        if (score != null) {
+            score.setProduct(this);
+            score.setProductId(this.productId);
+        }
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Product product = (Product) o;
+        return Objects.equals(productId, product.productId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(productId);
+    }
+
+    @Override
+    public String toString() {
+        return "Product{" +
+                "productId='" + productId + '\'' +
+                ", productName='" + productName + '\'' +
+                ", listPrice=" + productListprice +
+                ", status='" + productStatus + '\'' +
+                '}';
+    }
+}

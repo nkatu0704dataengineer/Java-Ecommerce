@@ -1,50 +1,142 @@
 package com.ecomflow.admin.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
-
+import com.ecomflow.admin.common.BaseAuditEntity;
 import java.math.BigDecimal;
+import java.util.Objects;
 
 /**
- * Entity ánh xạ bảng dbo.cart_items (8.259 sản phẩm đang lưu trong giỏ hàng)
+ * Lớp thực thể CartItem theo mô hình Java OOP thuần.
+ * Quản lý từng món hàng được lưu trong giỏ hàng.
  */
-@Entity
-@Table(name = "cart_items")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class CartItem {
+public class CartItem extends BaseAuditEntity {
 
-    @EmbeddedId
     private CartItemId id;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("cartId")
-    @JoinColumn(name = "cart_id", insertable = false, updatable = false)
     private Cart cart;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "product_id", referencedColumnName = "product_id", nullable = false)
     private Product product;
-
-    @Column(name = "quantity", nullable = false)
     private Integer quantity;
-
-    @Column(name = "list_price", precision = 18, scale = 2, nullable = false)
     private BigDecimal listPrice;
-
-    @Column(name = "item_total_amount", precision = 18, scale = 2, nullable = false)
     private BigDecimal itemTotalAmount;
-
-    @Column(name = "added_at", length = 50, nullable = false)
     private String addedAt;
 
-    @Column(name = "updated_at", length = 50)
-    private String updatedAt;
+    public CartItem() {
+        super();
+        this.id = new CartItemId();
+        this.quantity = 1;
+        this.listPrice = BigDecimal.ZERO;
+        this.itemTotalAmount = BigDecimal.ZERO;
+    }
 
-    @Column(name = "ingestion_time", length = 50)
-    private String ingestionTime;
+    public CartItem(CartItemId id, Cart cart, Product product, Integer quantity,
+                    BigDecimal listPrice, BigDecimal itemTotalAmount, String addedAt) {
+        super();
+        this.id = id;
+        this.cart = cart;
+        this.product = product;
+        this.quantity = quantity != null ? quantity : 1;
+        this.listPrice = listPrice != null ? listPrice : BigDecimal.ZERO;
+        this.itemTotalAmount = itemTotalAmount != null ? itemTotalAmount : this.listPrice.multiply(BigDecimal.valueOf(this.quantity));
+        this.addedAt = addedAt;
+    }
+
+    public CartItem(String cartId, Integer itemSequence, Cart cart, Product product, Integer quantity,
+                    BigDecimal listPrice, BigDecimal itemTotalAmount, String addedAt) {
+        super();
+        this.id = new CartItemId(cartId, itemSequence);
+        this.cart = cart;
+        this.product = product;
+        this.quantity = quantity != null ? quantity : 1;
+        this.listPrice = listPrice != null ? listPrice : BigDecimal.ZERO;
+        this.itemTotalAmount = itemTotalAmount != null ? itemTotalAmount : this.listPrice.multiply(BigDecimal.valueOf(this.quantity));
+        this.addedAt = addedAt;
+    }
+
+    public CartItemId getId() {
+        return id;
+    }
+
+    public void setId(CartItemId id) {
+        this.id = id;
+    }
+
+    public Cart getCart() {
+        return cart;
+    }
+
+    public void setCart(Cart cart) {
+        this.cart = cart;
+        if (cart != null && this.id != null) {
+            this.id.setCartId(cart.getCartId());
+        }
+    }
+
+    public Product getProduct() {
+        return product;
+    }
+
+    public void setProduct(Product product) {
+        this.product = product;
+    }
+
+    public Integer getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(Integer quantity) {
+        this.quantity = quantity;
+        recalculateTotal();
+    }
+
+    public BigDecimal getListPrice() {
+        return listPrice;
+    }
+
+    public void setListPrice(BigDecimal listPrice) {
+        this.listPrice = listPrice;
+        recalculateTotal();
+    }
+
+    public BigDecimal getItemTotalAmount() {
+        return itemTotalAmount;
+    }
+
+    public void setItemTotalAmount(BigDecimal itemTotalAmount) {
+        this.itemTotalAmount = itemTotalAmount;
+    }
+
+    public String getAddedAt() {
+        return addedAt;
+    }
+
+    public void setAddedAt(String addedAt) {
+        this.addedAt = addedAt;
+    }
+
+    public void recalculateTotal() {
+        if (this.listPrice != null && this.quantity != null) {
+            this.itemTotalAmount = this.listPrice.multiply(BigDecimal.valueOf(this.quantity));
+        }
+        updateTimestamp();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        CartItem cartItem = (CartItem) o;
+        return Objects.equals(id, cartItem.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    @Override
+    public String toString() {
+        return "CartItem{" +
+                "id=" + id +
+                ", quantity=" + quantity +
+                ", itemTotalAmount=" + itemTotalAmount +
+                '}';
+    }
 }
-

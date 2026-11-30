@@ -1,61 +1,108 @@
 package com.ecomflow.admin.service.impl;
 
 import com.ecomflow.admin.dto.response.DashboardKpiResponse;
-import com.ecomflow.admin.repository.*;
-import com.ecomflow.admin.service.DashboardService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.ecomflow.admin.dto.response.OrderResponse;
+import com.ecomflow.admin.entity.Customer;
+import com.ecomflow.admin.entity.Order;
+import com.ecomflow.admin.entity.Payment;
+import com.ecomflow.admin.entity.Review;
+import com.ecomflow.admin.service.*;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
+/**
+ * Cài đặt DashboardService bằng Java Collections thuần trên bộ nhớ.
+ * Tính toán trực tiếp 4 chỉ số KPI và phân bổ biểu đồ từ các Service thành phần.
+ */
 public class DashboardServiceImpl implements DashboardService {
 
-    private final PaymentRepository paymentRepository;
-    private final OrderRepository orderRepository;
-    private final CustomerRepository customerRepository;
-    private final SubProductRepository subProductRepository;
-    private final ReviewRepository reviewRepository;
+    private OrderService orderService;
+    private CustomerService customerService;
+    private InventoryService inventoryService;
+    private ReviewAndStaffService reviewAndStaffService;
+
+    public DashboardServiceImpl() {
+    }
+
+    public DashboardServiceImpl(OrderService orderService, CustomerService customerService,
+                                InventoryService inventoryService, ReviewAndStaffService reviewAndStaffService) {
+        this.orderService = orderService;
+        this.customerService = customerService;
+        this.inventoryService = inventoryService;
+        this.reviewAndStaffService = reviewAndStaffService;
+    }
+
+    public void setOrderService(OrderService orderService) {
+        this.orderService = orderService;
+    }
+
+    public void setCustomerService(CustomerService customerService) {
+        this.customerService = customerService;
+    }
+
+    public void setInventoryService(InventoryService inventoryService) {
+        this.inventoryService = inventoryService;
+    }
+
+    public void setReviewAndStaffService(ReviewAndStaffService reviewAndStaffService) {
+        this.reviewAndStaffService = reviewAndStaffService;
+    }
 
     @Override
     public DashboardKpiResponse getExecutiveKpis() {
-        BigDecimal totalRevenue = paymentRepository.calculateTotalSuccessfulRevenue();
-        long totalOrders = orderRepository.count();
-        long activeCustomers = customerRepository.countByIsActiveTrue();
-        long lowStockCount = subProductRepository.countLowStock(5);
+        BigDecimal totalRevenue = BigDecimal.ZERO;
+        long totalOrders = 0L;
+        long activeCustomers = 0L;
+        long lowStockCount = 0L;
 
-        // Phân tích sắc thái đánh giá (Positive, Neutral, Negative)
-        Map<String, Long> sentimentDist = new HashMap<>();
-        List<Object[]> sentimentResults = reviewRepository.countBySentiment();
-        for (Object[] row : sentimentResults) {
-            String sentiment = (String) row[0];
-            Long count = (Long) row[1];
-            sentimentDist.put(sentiment, count);
+        Map<String, Long> sentimentMap = new HashMap<>();
+        sentimentMap.put("POSITIVE", 0L);
+        sentimentMap.put("NEUTRAL", 0L);
+        sentimentMap.put("NEGATIVE", 0L);
+
+        Map<String, Long> paymentMap = new HashMap<>();
+
+        if (orderService != null) {
+            List<Order> orders = orderService.getAllOrderEntities();
+            totalOrders = orders.size();
+            for (Order o : orders) {
+                if (o.getTotalAmount() != null) {
+                    totalRevenue = totalRevenue.add(o.getTotalAmount());
+                }
+                if (o.getPayment() != null && o.getPayment().getPaymentMethod() != null) {
+                    String method = o.getPayment().getPaymentMethod();
+                    paymentMap.put(method, paymentMap.getOrDefault(method, 0L) + 1L);
+                }
+            }
         }
 
-        // Phân bổ phương thức thanh toán
-        Map<String, Long> paymentDist = new HashMap<>();
-        List<Object[]> paymentResults = paymentRepository.countByPaymentMethod();
-        for (Object[] row : paymentResults) {
-            String method = (String) row[0];
-            Long count = (Long) row[1];
-            paymentDist.put(method, count);
+        if (customerService != null) {
+            List<Customer> customers = customerService.getAllCustomerEntities();
+            activeCustomers = customers.stream().filter(c -> Boolean.TRUE.equals(c.getIsActive())).count();
         }
 
-        return DashboardKpiResponse.builder()
-                .totalRevenue(totalRevenue)
-                .totalOrders(totalOrders)
-                .activeCustomers(activeCustomers)
-                .lowStockCount(lowStockCount)
-                .sentimentDistribution(sentimentDist)
-                .paymentMethodDistribution(paymentDist)
-                .build();
+        if (inventoryService != null) {
+            lowStockCount = inventoryService.countLowStock();
+        }
+
+        if (reviewAndStaffService != null) {
+            List<Review> reviews = reviewAndStaffService.getAllReviewEntities();
+            for (Review r : reviews) {
+                String sentiment = r.getReviewSentiment() != null ? r.getReviewSentiment() : "POSITIVE";
+                sentimentMap.put(sentiment, sentimentMap.getOrDefault(sentiment, 0L) + 1L);
+            }
+        }
+
+        return new DashboardKpiResponse(
+                totalRevenue,
+                totalOrders,
+                activeCustomers,
+                lowStockCount,
+                sentimentMap,
+                paymentMap
+        );
     }
 }
-

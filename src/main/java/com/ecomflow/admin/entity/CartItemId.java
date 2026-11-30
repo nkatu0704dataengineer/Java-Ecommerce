@@ -1,28 +1,40 @@
 package com.ecomflow.admin.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-import lombok.*;
-
 import java.io.Serializable;
 import java.util.Objects;
 
 /**
- * Khóa phức hợp Composite PK cho bảng cart_items (cart_id + item_sequence)
+ * Khóa phức hợp Composite PK cho CartItem theo mô hình Java OOP thuần.
+ * Kết hợp cartId và itemSequence.
  */
-@Embeddable
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class CartItemId implements Serializable {
 
-    @Column(name = "cart_id", length = 32, nullable = false)
     private String cartId;
-
-    @Column(name = "item_sequence", nullable = false)
     private Integer itemSequence;
+
+    public CartItemId() {
+    }
+
+    public CartItemId(String cartId, Integer itemSequence) {
+        this.cartId = cartId;
+        this.itemSequence = itemSequence;
+    }
+
+    public String getCartId() {
+        return cartId;
+    }
+
+    public void setCartId(String cartId) {
+        this.cartId = cartId;
+    }
+
+    public Integer getItemSequence() {
+        return itemSequence;
+    }
+
+    public void setItemSequence(Integer itemSequence) {
+        this.itemSequence = itemSequence;
+    }
 
     @Override
     public boolean equals(Object o) {
@@ -36,5 +48,12 @@ public class CartItemId implements Serializable {
     public int hashCode() {
         return Objects.hash(cartId, itemSequence);
     }
-}
 
+    @Override
+    public String toString() {
+        return "CartItemId{" +
+                "cartId='" + cartId + '\'' +
+                ", itemSequence=" + itemSequence +
+                '}';
+    }
+}

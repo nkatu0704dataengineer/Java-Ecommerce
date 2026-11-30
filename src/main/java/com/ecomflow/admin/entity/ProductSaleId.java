@@ -1,28 +1,40 @@
 package com.ecomflow.admin.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-import lombok.*;
-
 import java.io.Serializable;
 import java.util.Objects;
 
 /**
- * Khóa phức hợp Composite PK cho bảng product_sales
+ * Khóa phức hợp Composite PK cho ProductSale theo mô hình Java OOP thuần.
+ * Kết hợp productId và saleId.
  */
-@Embeddable
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class ProductSaleId implements Serializable {
 
-    @Column(name = "product_id", length = 32, nullable = false)
     private String productId;
-
-    @Column(name = "sale_id", length = 32, nullable = false)
     private String saleId;
+
+    public ProductSaleId() {
+    }
+
+    public ProductSaleId(String productId, String saleId) {
+        this.productId = productId;
+        this.saleId = saleId;
+    }
+
+    public String getProductId() {
+        return productId;
+    }
+
+    public void setProductId(String productId) {
+        this.productId = productId;
+    }
+
+    public String getSaleId() {
+        return saleId;
+    }
+
+    public void setSaleId(String saleId) {
+        this.saleId = saleId;
+    }
 
     @Override
     public boolean equals(Object o) {
@@ -36,5 +48,12 @@ public class ProductSaleId implements Serializable {
     public int hashCode() {
         return Objects.hash(productId, saleId);
     }
-}
 
+    @Override
+    public String toString() {
+        return "ProductSaleId{" +
+                "productId='" + productId + '\'' +
+                ", saleId='" + saleId + '\'' +
+                '}';
+    }
+}

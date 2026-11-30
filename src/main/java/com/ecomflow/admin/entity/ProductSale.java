@@ -1,37 +1,86 @@
 package com.ecomflow.admin.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
+import com.ecomflow.admin.common.BaseAuditEntity;
+import java.util.Objects;
 
 /**
- * Entity ánh xạ bảng dbo.product_sales (4.356 dòng danh sách sản phẩm hưởng khuyến mãi)
+ * Lớp thực thể ProductSale theo mô hình Java OOP thuần.
+ * Đại diện cho quan hệ sản phẩm tham gia chương trình khuyến mãi.
  */
-@Entity
-@Table(name = "product_sales")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class ProductSale {
+public class ProductSale extends BaseAuditEntity {
 
-    @EmbeddedId
     private ProductSaleId id;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("productId")
-    @JoinColumn(name = "product_id", insertable = false, updatable = false)
     private Product product;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("saleId")
-    @JoinColumn(name = "sale_id", insertable = false, updatable = false)
     private ProgramSale programSale;
 
-    @Column(name = "created_at", length = 50, nullable = false)
-    private String createdAt;
+    public ProductSale() {
+        super();
+        this.id = new ProductSaleId();
+    }
 
-    @Column(name = "updated_at", length = 50)
-    private String updatedAt;
+    public ProductSale(ProductSaleId id, Product product, ProgramSale programSale) {
+        super();
+        this.id = id;
+        this.product = product;
+        this.programSale = programSale;
+    }
+
+    public ProductSale(String productId, String saleId, Product product, ProgramSale programSale) {
+        super();
+        this.id = new ProductSaleId(productId, saleId);
+        this.product = product;
+        this.programSale = programSale;
+    }
+
+    public ProductSaleId getId() {
+        return id;
+    }
+
+    public void setId(ProductSaleId id) {
+        this.id = id;
+    }
+
+    public Product getProduct() {
+        return product;
+    }
+
+    public void setProduct(Product product) {
+        this.product = product;
+        if (product != null && this.id != null) {
+            this.id.setProductId(product.getProductId());
+        }
+    }
+
+    public ProgramSale getProgramSale() {
+        return programSale;
+    }
+
+    public void setProgramSale(ProgramSale programSale) {
+        this.programSale = programSale;
+        if (programSale != null && this.id != null) {
+            this.id.setSaleId(programSale.getSaleId());
+        }
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        ProductSale that = (ProductSale) o;
+        return Objects.equals(id, that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    @Override
+    public String toString() {
+        return "ProductSale{" +
+                "id=" + id +
+                ", product=" + (product != null ? product.getProductName() : null) +
+                ", programSale=" + (programSale != null ? programSale.getSaleName() : null) +
+                '}';
+    }
 }
-

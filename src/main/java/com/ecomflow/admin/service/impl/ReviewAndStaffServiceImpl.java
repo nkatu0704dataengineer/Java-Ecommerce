@@ -1,96 +1,153 @@
 package com.ecomflow.admin.service.impl;
 
+import com.ecomflow.admin.common.exception.BadRequestException;
 import com.ecomflow.admin.common.exception.ResourceNotFoundException;
 import com.ecomflow.admin.dto.request.ReviewReplyRequest;
 import com.ecomflow.admin.dto.response.EmployeeResponse;
 import com.ecomflow.admin.dto.response.ReviewResponse;
 import com.ecomflow.admin.entity.Employee;
 import com.ecomflow.admin.entity.Review;
-import com.ecomflow.admin.repository.EmployeeRepository;
-import com.ecomflow.admin.repository.ReviewRepository;
 import com.ecomflow.admin.service.ReviewAndStaffService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
 
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
+/**
+ * Cài đặt ReviewAndStaffService bằng Java Collections thuần trên bộ nhớ.
+ */
 public class ReviewAndStaffServiceImpl implements ReviewAndStaffService {
 
-    private final ReviewRepository reviewRepository;
-    private final EmployeeRepository employeeRepository;
+    private final Map<String, Review> reviews = new LinkedHashMap<>();
+    private final Map<String, Employee> employees = new LinkedHashMap<>();
 
-    @Override
-    public Page<ReviewResponse> getReviews(String sentiment, Boolean hasReply, Boolean isPositive, Boolean isNegative, Boolean isNeutral, Pageable pageable) {
-        Page<Review> page = reviewRepository.filterReviews(sentiment, hasReply, isPositive, isNegative, isNeutral, pageable);
-        return page.map(r -> ReviewResponse.builder()
-                .reviewId(r.getReviewId())
-                .orderId(r.getOrder() != null ? r.getOrder().getOrderId() : null)
-                .productId(r.getProduct() != null ? r.getProduct().getProductId() : null)
-                .productName(r.getProduct() != null ? r.getProduct().getProductName() : null)
-                .customerName(r.getOrder() != null && r.getOrder().getCustomer() != null ? r.getOrder().getCustomer().getFullName() : null)
-                .reviewScore(r.getReviewScore())
-                .reviewTitle(r.getReviewTitle())
-                .reviewMessage(r.getReviewMessage())
-                .reviewSentiment(r.getReviewSentiment())
-                .reviewStatus(r.getReviewStatus())
-                .hasReply(r.getHasReply())
-                .repliedAt(r.getRepliedAt())
-                .isPositiveReview(r.getIsPositiveReview())
-                .isNeutralReview(r.getIsNeutralReview())
-                .isNegativeReview(r.getIsNegativeReview())
-                .isMissingComment(r.getIsMissingComment())
-                .createdAt(r.getCreatedAt())
-                .build());
+    public ReviewAndStaffServiceImpl() {
     }
 
     @Override
-    @Transactional
+    public List<ReviewResponse> getReviews(String sentiment, Boolean hasReply, Boolean isPositive, Boolean isNegative, Boolean isNeutral) {
+        return reviews.values().stream()
+                .filter(r -> {
+                    if (sentiment != null && !sentiment.isBlank()) {
+                        if (r.getReviewSentiment() == null || !sentiment.equalsIgnoreCase(r.getReviewSentiment())) {
+                            return false;
+                        }
+                    }
+                    if (hasReply != null) {
+                        if (!hasReply.equals(r.getHasReply())) {
+                            return false;
+                        }
+                    }
+                    if (isPositive != null && isPositive) {
+                        if (!Boolean.TRUE.equals(r.getIsPositiveReview())) return false;
+                    }
+                    if (isNegative != null && isNegative) {
+                        if (!Boolean.TRUE.equals(r.getIsNegativeReview())) return false;
+                    }
+                    if (isNeutral != null && isNeutral) {
+                        if (!Boolean.TRUE.equals(r.getIsNeutralReview())) return false;
+                    }
+                    return true;
+                })
+                .map(this::mapToReviewResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public ReviewResponse replyToReview(String reviewId, ReviewReplyRequest request) {
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đánh giá: " + reviewId));
-
-        review.setHasReply(true);
-        review.setRepliedAt(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-        Review saved = reviewRepository.save(review);
-
-        return ReviewResponse.builder()
-                .reviewId(saved.getReviewId())
-                .orderId(saved.getOrder() != null ? saved.getOrder().getOrderId() : null)
-                .productId(saved.getProduct() != null ? saved.getProduct().getProductId() : null)
-                .productName(saved.getProduct() != null ? saved.getProduct().getProductName() : null)
-                .customerName(saved.getOrder() != null && saved.getOrder().getCustomer() != null ? saved.getOrder().getCustomer().getFullName() : null)
-                .reviewScore(saved.getReviewScore())
-                .reviewTitle(saved.getReviewTitle())
-                .reviewMessage(saved.getReviewMessage())
-                .reviewSentiment(saved.getReviewSentiment())
-                .reviewStatus(saved.getReviewStatus())
-                .hasReply(saved.getHasReply())
-                .repliedAt(saved.getRepliedAt())
-                .createdAt(saved.getCreatedAt())
-                .build();
+        if (request == null) {
+            throw new BadRequestException("Nội dung phản hồi không được để trống");
+        }
+        Review review = findReviewEntityById(reviewId);
+        review.reply(request.getReplyMessage());
+        return mapToReviewResponse(review);
     }
 
     @Override
-    public Page<EmployeeResponse> getEmployees(String subsidiaryId, Pageable pageable) {
-        Page<Employee> page = employeeRepository.findBySubsidiary(subsidiaryId, pageable);
-        return page.map(emp -> EmployeeResponse.builder()
-                .employeeId(emp.getEmployeeId())
-                .fullName(emp.getFullName())
-                .role(emp.getRole())
-                .subsidiaryId(emp.getSubsidiary() != null ? emp.getSubsidiary().getSubId() : null)
-                .subsidiaryName(emp.getSubsidiary() != null ? emp.getSubsidiary().getSubName() : null)
-                .subsidiaryCity(emp.getSubsidiary() != null ? emp.getSubsidiary().getSubCity() : null)
-                .email(emp.getEmail())
-                .phone(emp.getPhone())
-                .recruitedAt(emp.getRecruitedAt())
-                .build());
+    public List<EmployeeResponse> getEmployees(String subsidiaryId) {
+        return employees.values().stream()
+                .filter(e -> {
+                    if (subsidiaryId != null && !subsidiaryId.isBlank()) {
+                        if (e.getSubsidiary() == null || !subsidiaryId.equalsIgnoreCase(e.getSubsidiary().getSubId())) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .map(this::mapToEmployeeResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void addReview(Review review) {
+        if (review != null && review.getReviewId() != null) {
+            reviews.put(review.getReviewId(), review);
+        }
+    }
+
+    @Override
+    public void addEmployee(Employee employee) {
+        if (employee != null && employee.getEmployeeId() != null) {
+            employees.put(employee.getEmployeeId(), employee);
+        }
+    }
+
+    @Override
+    public Review findReviewEntityById(String reviewId) {
+        Review review = reviews.get(reviewId);
+        if (review == null) {
+            throw new ResourceNotFoundException("Không tìm thấy đánh giá với mã: " + reviewId);
+        }
+        return review;
+    }
+
+    @Override
+    public List<Review> getAllReviewEntities() {
+        return new ArrayList<>(reviews.values());
+    }
+
+    @Override
+    public List<Employee> getAllEmployeeEntities() {
+        return new ArrayList<>(employees.values());
+    }
+
+    private ReviewResponse mapToReviewResponse(Review r) {
+        String cusName = null;
+        if (r.getOrder() != null && r.getOrder().getCustomer() != null) {
+            cusName = r.getOrder().getCustomer().getFullName();
+        }
+
+        return new ReviewResponse(
+                r.getReviewId(),
+                r.getOrder() != null ? r.getOrder().getOrderId() : null,
+                r.getProduct() != null ? r.getProduct().getProductId() : null,
+                r.getProduct() != null ? r.getProduct().getProductName() : null,
+                cusName,
+                r.getReviewScore(),
+                r.getReviewTitle(),
+                r.getReviewMessage(),
+                r.getReviewSentiment(),
+                r.getReviewStatus(),
+                r.getHasReply(),
+                r.getRepliedAt(),
+                r.getIsPositiveReview(),
+                r.getIsNeutralReview(),
+                r.getIsNegativeReview(),
+                r.getIsMissingComment(),
+                r.getCreatedAt()
+        );
+    }
+
+    private EmployeeResponse mapToEmployeeResponse(Employee e) {
+        return new EmployeeResponse(
+                e.getEmployeeId(),
+                e.getFullName(),
+                e.getRole(),
+                e.getSubsidiary() != null ? e.getSubsidiary().getSubId() : null,
+                e.getSubsidiary() != null ? e.getSubsidiary().getSubName() : null,
+                e.getSubsidiary() != null ? e.getSubsidiary().getSubCity() : null,
+                e.getEmail(),
+                e.getPhone(),
+                e.getRecruitedAt()
+        );
     }
 }
-

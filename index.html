@@ -100,13 +100,13 @@
       </ul>
     </div>
 
-    <!-- Sidebar Footer with Live DB Status -->
+    <!-- Sidebar Footer with Standalone OOP Status -->
     <div class="sidebar-footer">
       <div class="system-status-box">
         <div class="pulse-indicator"></div>
         <div>
-          <div class="fw-bold text-dark" style="font-size: 0.8rem;">MSSQL Server 2025</div>
-          <small class="text-muted" style="font-size: 0.72rem;">ecomflow_db: 66.679 rows</small>
+          <div class="fw-bold text-dark" style="font-size: 0.8rem;">EcomFlow Admin v2.0</div>
+          <small class="text-muted" style="font-size: 0.72rem;">Java OOP • Standalone UI</small>
         </div>
       </div>
     </div>
@@ -131,10 +131,10 @@
       </div>
 
       <div class="topbar-right">
-        <!-- Live Database Connection Status Pill -->
-        <div id="dbConnectionPill" class="d-none d-sm-flex align-items-center gap-2 px-3 py-1 rounded-pill border bg-white shadow-sm" style="cursor: pointer; font-size: 0.78rem;" title="Nhấn để kiểm tra lại kết nối Backend Spring Boot & CSDL">
-          <span class="spinner-grow spinner-grow-sm text-warning" id="dbStatusDot" style="width: 8px; height: 8px;"></span>
-          <span id="dbStatusLabel" class="fw-semibold text-secondary">Checking DB...</span>
+        <!-- Standalone Status Pill -->
+        <div id="dbConnectionPill" class="d-none d-sm-flex align-items-center gap-2 px-3 py-1 rounded-pill border bg-white shadow-sm" style="font-size: 0.78rem;" title="Hệ thống vận hành giao diện độc lập với Java OOP Model">
+          <span class="bi bi-circle-fill text-success" id="dbStatusDot" style="font-size: 9px;"></span>
+          <span id="dbStatusLabel" class="fw-semibold text-success">Hệ thống: OOP Mock Data (Standalone)</span>
         </div>
 
         <!-- Branch Selector Switcher -->
@@ -164,16 +164,8 @@
 
     <!-- Content Viewport -->
     <main class="content-body">
-      <!-- Live DB Connection Guidance Banner -->
-      <div id="liveDbAlertBanner" class="alert alert-warning alert-dismissible fade show mb-4 border-0 shadow-sm d-none" role="alert">
-        <div class="d-flex align-items-center">
-          <i class="bi bi-info-circle-fill fs-4 text-warning me-3"></i>
-          <div>
-            <strong>Đang ở chế độ xem trước (Mock Data):</strong> Bạn đang mở file bằng Live Server. Trình duyệt không thể tự nối trực tiếp vào SQL Server mà cần thông qua Backend Java Spring Boot (cổng <code>8080</code>).
-            <div class="small text-muted mt-1">Để nạp dữ liệu thực tế 66.679 dòng từ <code>ecomflow_db</code>, vui lòng mở terminal chạy lệnh: <code class="bg-dark text-white px-2 py-0.5 rounded">.\mvnw.cmd spring-boot:run</code> rồi bấm <a href="javascript:void(0)" id="retryDbConnectionLink" class="alert-link fw-bold">Thử kết nối lại</a>.</div>
-          </div>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      <!-- Live DB Connection Guidance Banner (Ẩn trong chế độ độc lập) -->
+      <div id="liveDbAlertBanner" class="alert alert-warning alert-dismissible fade show mb-4 border-0 shadow-sm d-none" role="alert" style="display: none !important;">
       </div>
 
       <!-- ==================================================================

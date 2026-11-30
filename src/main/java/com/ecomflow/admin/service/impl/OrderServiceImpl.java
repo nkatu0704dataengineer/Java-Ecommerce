@@ -7,98 +7,132 @@ import com.ecomflow.admin.dto.response.PaymentResponse;
 import com.ecomflow.admin.entity.Order;
 import com.ecomflow.admin.entity.OrderItem;
 import com.ecomflow.admin.entity.Payment;
-import com.ecomflow.admin.repository.OrderRepository;
 import com.ecomflow.admin.service.OrderService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
+/**
+ * Cài đặt OrderService bằng Java Collections thuần trên bộ nhớ.
+ */
 public class OrderServiceImpl implements OrderService {
 
-    private final OrderRepository orderRepository;
+    private final Map<String, Order> orders = new LinkedHashMap<>();
+
+    public OrderServiceImpl() {
+    }
 
     @Override
-    public Page<OrderResponse> getOrders(String status, String keyword, Pageable pageable) {
-        Page<Order> orders = orderRepository.searchOrders(status, keyword, pageable);
-        return orders.map(this::mapToSummaryResponse);
+    public List<OrderResponse> getOrders(String status, String keyword) {
+        return orders.values().stream()
+                .filter(o -> {
+                    if (status != null && !status.isBlank()) {
+                        if (o.getOrderStatus() == null || !status.equalsIgnoreCase(o.getOrderStatus())) {
+                            return false;
+                        }
+                    }
+                    if (keyword != null && !keyword.isBlank()) {
+                        String lowerKw = keyword.toLowerCase();
+                        boolean matchId = o.getOrderId() != null && o.getOrderId().toLowerCase().contains(lowerKw);
+                        boolean matchCus = o.getCustomer() != null && o.getCustomer().getFullName().toLowerCase().contains(lowerKw);
+                        boolean matchCity = o.getTargetCity() != null && o.getTargetCity().toLowerCase().contains(lowerKw);
+                        if (!matchId && !matchCus && !matchCity) return false;
+                    }
+                    return true;
+                })
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
     }
 
     @Override
     public OrderResponse getOrderDetail(String orderId) {
-        Order order = orderRepository.findOrderDetailById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng có mã: " + orderId));
-        return mapToDetailResponse(order);
+        Order order = findOrderEntityById(orderId);
+        return mapToResponse(order);
     }
 
     @Override
-    @Transactional
     public OrderResponse updateOrderStatus(String orderId, String newStatus) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng: " + orderId));
-        order.setOrderStatus(newStatus);
-        Order saved = orderRepository.save(order);
-        return mapToDetailResponse(saved);
+        Order order = findOrderEntityById(orderId);
+        order.transitionToStatus(newStatus);
+        return mapToResponse(order);
     }
 
-    private OrderResponse mapToSummaryResponse(Order o) {
-        return OrderResponse.builder()
-                .orderId(o.getOrderId())
-                .customerId(o.getCustomer() != null ? o.getCustomer().getAccId() : null)
-                .customerName(o.getCustomer() != null ? o.getCustomer().getFullName() : null)
-                .employeeId(o.getEmployee() != null ? o.getEmployee().getEmployeeId() : null)
-                .employeeName(o.getEmployee() != null ? o.getEmployee().getFullName() : null)
-                .orderStatus(o.getOrderStatus())
-                .totalAmount(o.getTotalAmount())
-                .totalShipFee(o.getTotalShipFee())
-                .targetAddress(o.getFullTargetAddress())
-                .targetCity(o.getTargetCity())
-                .createdAt(o.getCreatedAt())
-                .deliveredAt(o.getDeliveredAt())
-                .payment(mapPayment(o.getPayment()))
-                .build();
+    @Override
+    public void addOrder(Order order) {
+        if (order != null && order.getOrderId() != null) {
+            orders.put(order.getOrderId(), order);
+        }
     }
 
-    private OrderResponse mapToDetailResponse(Order o) {
-        OrderResponse response = mapToSummaryResponse(o);
-
-        List<OrderItemResponse> itemResponses = o.getItems().stream().map(i -> OrderItemResponse.builder()
-                .orderItemId(i.getId().getOrderItemId())
-                .productId(i.getProduct() != null ? i.getProduct().getProductId() : null)
-                .productName(i.getProduct() != null ? i.getProduct().getProductName() : null)
-                .subsidiaryId(i.getSubsidiary() != null ? i.getSubsidiary().getSubId() : null)
-                .subsidiaryName(i.getSubsidiary() != null ? i.getSubsidiary().getSubName() : null)
-                .saleId(i.getProgramSale() != null ? i.getProgramSale().getSaleId() : null)
-                .quantity(i.getQuantity())
-                .listPrice(i.getListPrice())
-                .discountRate(i.getDiscountRate())
-                .salePrice(i.getSalePrice())
-                .totalPrice(i.getTotalPrice())
-                .shippingFee(i.getShippingFee())
-                .build()).collect(Collectors.toList());
-
-        response.setItems(itemResponses);
-        return response;
+    @Override
+    public Order findOrderEntityById(String orderId) {
+        Order order = orders.get(orderId);
+        if (order == null) {
+            throw new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId);
+        }
+        return order;
     }
 
-    private PaymentResponse mapPayment(Payment p) {
-        if (p == null) return null;
-        return PaymentResponse.builder()
-                .paymentId(p.getPaymentId())
-                .orderId(p.getOrder() != null ? p.getOrder().getOrderId() : null)
-                .paymentMethod(p.getPaymentMethod())
-                .paymentStatus(p.getPaymentStatus())
-                .paymentAmount(p.getPaymentAmount())
-                .paidAt(p.getPaidAt())
-                .refundAt(p.getRefundAt())
-                .build();
+    @Override
+    public List<Order> getAllOrderEntities() {
+        return new ArrayList<>(orders.values());
+    }
+
+    @Override
+    public long countOrders() {
+        return orders.size();
+    }
+
+    private OrderResponse mapToResponse(Order o) {
+        PaymentResponse paymentResp = null;
+        if (o.getPayment() != null) {
+            Payment p = o.getPayment();
+            paymentResp = new PaymentResponse(
+                    p.getPaymentId(),
+                    o.getOrderId(),
+                    p.getPaymentMethod(),
+                    p.getPaymentStatus(),
+                    p.getPaymentAmount(),
+                    p.getPaidAt(),
+                    p.getRefundAt()
+            );
+        }
+
+        List<OrderItemResponse> itemResponses = new ArrayList<>();
+        if (o.getItems() != null) {
+            for (OrderItem item : o.getItems()) {
+                itemResponses.add(new OrderItemResponse(
+                        item.getId() != null ? item.getId().getOrderItemId() : 1,
+                        item.getProduct() != null ? item.getProduct().getProductId() : null,
+                        item.getProduct() != null ? item.getProduct().getProductName() : null,
+                        item.getSubsidiary() != null ? item.getSubsidiary().getSubId() : null,
+                        item.getSubsidiary() != null ? item.getSubsidiary().getSubName() : null,
+                        item.getProgramSale() != null ? item.getProgramSale().getSaleId() : null,
+                        item.getQuantity(),
+                        item.getListPrice(),
+                        item.getDiscountRate(),
+                        item.getSalePrice(),
+                        item.getTotalPrice(),
+                        item.getShippingFee()
+                ));
+            }
+        }
+
+        return new OrderResponse(
+                o.getOrderId(),
+                o.getCustomer() != null ? o.getCustomer().getAccId() : null,
+                o.getCustomer() != null ? o.getCustomer().getFullName() : null,
+                o.getEmployee() != null ? o.getEmployee().getEmployeeId() : null,
+                o.getEmployee() != null ? o.getEmployee().getFullName() : null,
+                o.getOrderStatus(),
+                o.getTotalAmount(),
+                o.getTotalShipFee(),
+                o.getFullTargetAddress(),
+                o.getTargetCity(),
+                o.getCreatedAt(),
+                o.getDeliveredAt(),
+                paymentResp,
+                itemResponses
+        );
     }
 }
-

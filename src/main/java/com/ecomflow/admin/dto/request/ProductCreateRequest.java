@@ -1,40 +1,117 @@
 package com.ecomflow.admin.dto.request;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
 import java.math.BigDecimal;
 
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+/**
+ * DTO yêu cầu tạo mới sản phẩm.
+ */
 public class ProductCreateRequest {
 
-    @NotBlank(message = "Mã sản phẩm không được để trống")
     private String productId;
-
-    @NotBlank(message = "Tên sản phẩm không được để trống")
     private String productName;
-
-    @NotBlank(message = "Mã ngành hàng không được để trống")
     private String categoryId;
-
-    @NotBlank(message = "Mã thương hiệu không được để trống")
     private String brandId;
-
-    @NotNull(message = "Giá niêm yết không được để trống")
-    @DecimalMin(value = "0.0", inclusive = false, message = "Giá sản phẩm phải lớn hơn 0")
     private BigDecimal productListprice;
-
     private Double productWeightG;
     private String productDescription;
     private String productVersion;
     private String productPhotosLink;
-}
 
+    public ProductCreateRequest() {
+    }
+
+    public ProductCreateRequest(String productId, String productName, String categoryId,
+                                String brandId, BigDecimal productListprice) {
+        this.productId = productId;
+        this.productName = productName;
+        this.categoryId = categoryId;
+        this.brandId = brandId;
+        this.productListprice = productListprice;
+    }
+
+    public ProductCreateRequest(String productId, String productName, String categoryId,
+                                String brandId, BigDecimal productListprice, Double productWeightG,
+                                String productDescription, String productVersion, String productPhotosLink) {
+        this.productId = productId;
+        this.productName = productName;
+        this.categoryId = categoryId;
+        this.brandId = brandId;
+        this.productListprice = productListprice;
+        this.productWeightG = productWeightG;
+        this.productDescription = productDescription;
+        this.productVersion = productVersion;
+        this.productPhotosLink = productPhotosLink;
+    }
+
+    public String getProductId() {
+        return productId;
+    }
+
+    public void setProductId(String productId) {
+        this.productId = productId;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public void setProductName(String productName) {
+        this.productName = productName;
+    }
+
+    public String getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(String categoryId) {
+        this.categoryId = categoryId;
+    }
+
+    public String getBrandId() {
+        return brandId;
+    }
+
+    public void setBrandId(String brandId) {
+        this.brandId = brandId;
+    }
+
+    public BigDecimal getProductListprice() {
+        return productListprice;
+    }
+
+    public void setProductListprice(BigDecimal productListprice) {
+        this.productListprice = productListprice;
+    }
+
+    public Double getProductWeightG() {
+        return productWeightG;
+    }
+
+    public void setProductWeightG(Double productWeightG) {
+        this.productWeightG = productWeightG;
+    }
+
+    public String getProductDescription() {
+        return productDescription;
+    }
+
+    public void setProductDescription(String productDescription) {
+        this.productDescription = productDescription;
+    }
+
+    public String getProductVersion() {
+        return productVersion;
+    }
+
+    public void setProductVersion(String productVersion) {
+        this.productVersion = productVersion;
+    }
+
+    public String getProductPhotosLink() {
+        return productPhotosLink;
+    }
+
+    public void setProductPhotosLink(String productPhotosLink) {
+        this.productPhotosLink = productPhotosLink;
+    }
+}

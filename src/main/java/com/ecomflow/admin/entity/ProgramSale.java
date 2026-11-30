@@ -1,41 +1,120 @@
 package com.ecomflow.admin.entity;
 
 import com.ecomflow.admin.common.BaseAuditEntity;
-import jakarta.persistence.*;
-import lombok.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Objects;
 
 /**
- * Entity ánh xạ bảng dbo.program_sales (80 chiến dịch ưu đãi)
+ * Lớp thực thể ProgramSale theo mô hình Java OOP thuần.
+ * Quản lý chiến dịch khuyến mãi / giảm giá của hệ thống EcomFlow.
  */
-@Entity
-@Table(name = "program_sales")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class ProgramSale extends BaseAuditEntity {
 
-    @Id
-    @Column(name = "sale_id", length = 32, nullable = false)
     private String saleId;
-
-    @Column(name = "sale_name", length = 150, nullable = false)
     private String saleName;
-
-    @Column(name = "discount_value", precision = 9, scale = 2, nullable = false)
     private BigDecimal discountValue;
-
-    @Column(name = "min_ordervalue", precision = 18, scale = 2, nullable = false)
     private BigDecimal minOrderValue;
-
-    @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
-
-    @Column(name = "end_date", nullable = false)
     private LocalDate endDate;
-}
 
+    public ProgramSale() {
+        super();
+    }
+
+    public ProgramSale(String saleId, String saleName, BigDecimal discountValue,
+                       BigDecimal minOrderValue, LocalDate startDate, LocalDate endDate) {
+        super();
+        this.saleId = saleId;
+        this.saleName = saleName;
+        this.discountValue = discountValue;
+        this.minOrderValue = minOrderValue;
+        this.startDate = startDate;
+        this.endDate = endDate;
+    }
+
+    public String getSaleId() {
+        return saleId;
+    }
+
+    public void setSaleId(String saleId) {
+        this.saleId = saleId;
+    }
+
+    public String getSaleName() {
+        return saleName;
+    }
+
+    public void setSaleName(String saleName) {
+        this.saleName = saleName;
+    }
+
+    public BigDecimal getDiscountValue() {
+        return discountValue;
+    }
+
+    public void setDiscountValue(BigDecimal discountValue) {
+        this.discountValue = discountValue;
+    }
+
+    public BigDecimal getMinOrderValue() {
+        return minOrderValue;
+    }
+
+    public void setMinOrderValue(BigDecimal minOrderValue) {
+        this.minOrderValue = minOrderValue;
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
+    }
+
+    public void setEndDate(LocalDate endDate) {
+        this.endDate = endDate;
+    }
+
+    /**
+     * Kiểm tra trạng thái hiện tại của chương trình khuyến mãi
+     */
+    public String getStatus() {
+        LocalDate today = LocalDate.now();
+        if (startDate != null && today.isBefore(startDate)) {
+            return "SCHEDULED";
+        } else if (endDate != null && today.isAfter(endDate)) {
+            return "EXPIRED";
+        } else {
+            return "ACTIVE";
+        }
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        ProgramSale that = (ProgramSale) o;
+        return Objects.equals(saleId, that.saleId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(saleId);
+    }
+
+    @Override
+    public String toString() {
+        return "ProgramSale{" +
+                "saleId='" + saleId + '\'' +
+                ", saleName='" + saleName + '\'' +
+                ", discountValue=" + discountValue +
+                ", status=" + getStatus() +
+                '}';
+    }
+}

@@ -60,105 +60,24 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   // ==========================================================================
-  // 2. BACKEND API DETECTOR & AUTO-SYNC ENGINE
+  // 2. STANDALONE STATUS INITIALIZER (CORE JAVA OOP MODEL)
   // ==========================================================================
-  const checkBackendConnection = async (isManual = false) => {
+  const initStandaloneStatus = () => {
     const dot = document.getElementById("dbStatusDot");
     const label = document.getElementById("dbStatusLabel");
     const banner = document.getElementById("liveDbAlertBanner");
 
-    if (dot) dot.className = "spinner-grow spinner-grow-sm text-warning";
-    if (label) label.textContent = "Kiểm tra Backend:8080...";
-
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2500);
-      const res = await fetch(`${AppState.apiBaseUrl}/dashboard/kpis`, {
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.data) {
-          AppState.isLiveApi = true;
-          if (dot) {
-            dot.className = "bi bi-circle-fill text-success";
-            dot.style.fontSize = "10px";
-          }
-          if (label) {
-            label.className = "fw-bold text-success";
-            label.textContent = "Live DB: SQL Server 2025 (ecomflow_db)";
-          }
-          if (banner) banner.classList.add("d-none");
-          showToast("Đã Kết Nối CSDL", "Hệ thống đang truy vấn trực tiếp 16 bảng từ SQL Server 2025!", "success");
-
-          // Sync Lookups & Re-render Active View
-          await syncLookupsFromBackend();
-          applyLiveDashboardKPIs(json.data);
-          navigateTo(AppState.currentView);
-          return;
-        }
-      }
-    } catch (e) {
-      // Backend is offline or not reachable
-    }
-
-    // Fallback: Mock Data Mode
     AppState.isLiveApi = false;
     if (dot) {
-      dot.className = "bi bi-circle-fill text-warning";
-      dot.style.fontSize = "10px";
+      dot.className = "bi bi-circle-fill text-success";
+      dot.style.fontSize = "9px";
     }
     if (label) {
-      label.className = "fw-semibold text-secondary";
-      label.innerHTML = "Mock Data <span class=\"text-danger\">(Cổng 8080 Offline)</span>";
+      label.className = "fw-semibold text-success";
+      label.textContent = "Hệ thống: OOP Mock Data (Standalone)";
     }
-    if (banner) banner.classList.remove("d-none");
-    if (isManual) {
-      showToast("Backend Chưa Khởi Chạy", "Không thể kết nối tới http://localhost:8080. Hãy chạy '.\\mvnw.cmd spring-boot:run' để mở cổng Backend.", "danger");
-    }
-  };
-
-  const syncLookupsFromBackend = async () => {
-    try {
-      const [resCats, resBrands, resSubs] = await Promise.all([
-        fetch(`${AppState.apiBaseUrl}/categories`).then(r => r.json()).catch(() => null),
-        fetch(`${AppState.apiBaseUrl}/brands`).then(r => r.json()).catch(() => null),
-        fetch(`${AppState.apiBaseUrl}/inventory/subsidiaries`).then(r => r.json()).catch(() => null)
-      ]);
-
-      if (resCats?.success && Array.isArray(resCats.data)) {
-        AppState.data.categories = resCats.data.map(c => ({
-          cate_id: c.cateId || c.cate_id,
-          cate_name: c.cateName || c.cate_name,
-          cate_code: c.cateCode || c.cate_code
-        }));
-      }
-
-      if (resBrands?.success && Array.isArray(resBrands.data)) {
-        AppState.data.brands = resBrands.data.map(b => ({
-          brand_id: b.brandId || b.brand_id,
-          brand_name: b.brandName || b.brand_name
-        }));
-      }
-
-      if (resSubs?.success && Array.isArray(resSubs.data)) {
-        AppState.data.subsidiaries = resSubs.data.map(s => ({
-          sub_id: s.subId || s.sub_id,
-          sub_name: s.subName || s.sub_name,
-          sub_city: s.city || s.sub_city || "",
-          sub_address: s.address || s.sub_address || ""
-        }));
-
-        const topbarBranchSelect = document.getElementById("topbarBranchSelect");
-        if (topbarBranchSelect) {
-          topbarBranchSelect.innerHTML = `<option value="ALL">Toàn Hệ Thống (${AppState.data.subsidiaries.length} Chi Nhánh)</option>` +
-            AppState.data.subsidiaries.map(s => `<option value="${s.sub_id}">${s.sub_name} (${s.sub_city})</option>`).join("");
-        }
-      }
-    } catch (e) {
-      console.warn("Could not sync lookups from backend:", e);
+    if (banner) {
+      banner.classList.add("d-none");
     }
   };
 
@@ -235,12 +154,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Hook Reconnection Buttons
-  document.getElementById("dbConnectionPill")?.addEventListener("click", () => checkBackendConnection(true));
-  document.getElementById("retryDbConnectionLink")?.addEventListener("click", (e) => {
-    e.preventDefault();
-    checkBackendConnection(true);
-  });
+  // Standalone mode — pill is static, no reconnection needed
 
   // ==========================================================================
   // 4. EXECUTIVE DASHBOARD MODULE
@@ -1329,6 +1243,6 @@ document.addEventListener("DOMContentLoaded", () => {
   populateStaticOptions();
   navigateTo("dashboard");
 
-  // Check Backend Live API automatically on launch
-  checkBackendConnection(false);
+  // Initialize standalone status (Pure Java OOP mode — no backend needed)
+  initStandaloneStatus();
 });

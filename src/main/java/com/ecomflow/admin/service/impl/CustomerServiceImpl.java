@@ -5,95 +5,139 @@ import com.ecomflow.admin.dto.response.CartItemResponse;
 import com.ecomflow.admin.dto.response.CartResponse;
 import com.ecomflow.admin.dto.response.CustomerResponse;
 import com.ecomflow.admin.entity.Cart;
+import com.ecomflow.admin.entity.CartItem;
 import com.ecomflow.admin.entity.Customer;
-import com.ecomflow.admin.repository.CartRepository;
-import com.ecomflow.admin.repository.CustomerRepository;
 import com.ecomflow.admin.service.CustomerService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
+import java.util.*;
 import java.util.stream.Collectors;
 
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
+/**
+ * Cài đặt CustomerService bằng Java Collections thuần trên bộ nhớ.
+ */
 public class CustomerServiceImpl implements CustomerService {
 
-    private final CustomerRepository customerRepository;
-    private final CartRepository cartRepository;
+    private final Map<String, Customer> customers = new LinkedHashMap<>();
+    private final Map<String, Cart> cartsByAccId = new LinkedHashMap<>();
 
-    @Override
-    public Page<CustomerResponse> getCustomers(String keyword, String rank, Boolean isActive, Pageable pageable) {
-        Page<Customer> page = customerRepository.searchCustomers(keyword, rank, isActive, pageable);
-        return page.map(this::mapToResponse);
+    public CustomerServiceImpl() {
     }
 
     @Override
-    @Transactional
-    public CustomerResponse toggleCustomerActive(String accId) {
-        Customer customer = customerRepository.findById(accId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng có mã tài khoản: " + accId));
+    public List<CustomerResponse> getCustomers(String keyword, String rank, Boolean isActive) {
+        return customers.values().stream()
+                .filter(c -> {
+                    if (keyword != null && !keyword.isBlank()) {
+                        String lower = keyword.toLowerCase();
+                        boolean matchName = c.getFullName() != null && c.getFullName().toLowerCase().contains(lower);
+                        boolean matchEmail = c.getEmail() != null && c.getEmail().toLowerCase().contains(lower);
+                        boolean matchPhone = c.getPhoneNumber() != null && c.getPhoneNumber().contains(lower);
+                        boolean matchId = c.getAccId() != null && c.getAccId().toLowerCase().contains(lower);
+                        if (!matchName && !matchEmail && !matchPhone && !matchId) return false;
+                    }
+                    if (rank != null && !rank.isBlank()) {
+                        if (c.getCustomerRank() == null || !rank.equalsIgnoreCase(c.getCustomerRank())) {
+                            return false;
+                        }
+                    }
+                    if (isActive != null) {
+                        if (!isActive.equals(c.getIsActive())) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
 
-        customer.setIsActive(!Boolean.TRUE.equals(customer.getIsActive()));
-        Customer saved = customerRepository.save(customer);
-        return mapToResponse(saved);
+    @Override
+    public CustomerResponse toggleCustomerActive(String accId) {
+        Customer customer = findCustomerEntityById(accId);
+        customer.toggleActive();
+        return mapToResponse(customer);
     }
 
     @Override
     public CartResponse getCustomerCart(String accId) {
-        Customer customer = customerRepository.findById(accId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng: " + accId));
-
-        Cart cart = cartRepository.findByCustomerAccId(accId).orElse(null);
+        Customer customer = findCustomerEntityById(accId);
+        Cart cart = cartsByAccId.get(accId);
         if (cart == null) {
-            return CartResponse.builder()
-                    .customerId(customer.getAccId())
-                    .customerName(customer.getFullName())
-                    .cartStatus("EMPTY")
-                    .totalItems(0)
-                    .totalAmount(BigDecimal.ZERO)
-                    .items(new ArrayList<>())
-                    .build();
+            cart = new Cart("CART_" + accId, customer, "ACTIVE", 0, BigDecimal.ZERO);
+            cartsByAccId.put(accId, cart);
         }
+        return mapToCartResponse(cart);
+    }
 
-        return CartResponse.builder()
-                .cartId(cart.getCartId())
-                .customerId(customer.getAccId())
-                .customerName(customer.getFullName())
-                .cartStatus(cart.getCartStatus())
-                .totalItems(cart.getTotalItems())
-                .totalAmount(cart.getTotalAmount())
-                .items(cart.getItems().stream().map(ci -> CartItemResponse.builder()
-                        .itemSequence(ci.getId().getItemSequence())
-                        .productId(ci.getProduct() != null ? ci.getProduct().getProductId() : null)
-                        .productName(ci.getProduct() != null ? ci.getProduct().getProductName() : null)
-                        .quantity(ci.getQuantity())
-                        .listPrice(ci.getListPrice())
-                        .itemTotalAmount(ci.getItemTotalAmount())
-                        .addedAt(ci.getAddedAt())
-                        .build()).collect(Collectors.toList()))
-                .build();
+    @Override
+    public void addCustomer(Customer customer) {
+        if (customer != null && customer.getAccId() != null) {
+            customers.put(customer.getAccId(), customer);
+        }
+    }
+
+    @Override
+    public void addCart(Cart cart) {
+        if (cart != null && cart.getCustomer() != null && cart.getCustomer().getAccId() != null) {
+            cartsByAccId.put(cart.getCustomer().getAccId(), cart);
+        }
+    }
+
+    @Override
+    public Customer findCustomerEntityById(String accId) {
+        Customer customer = customers.get(accId);
+        if (customer == null) {
+            throw new ResourceNotFoundException("Không tìm thấy khách hàng với mã tài khoản: " + accId);
+        }
+        return customer;
+    }
+
+    @Override
+    public List<Customer> getAllCustomerEntities() {
+        return new ArrayList<>(customers.values());
     }
 
     private CustomerResponse mapToResponse(Customer c) {
-        return CustomerResponse.builder()
-                .accId(c.getAccId())
-                .cusId(c.getCusId())
-                .fullName(c.getFullName())
-                .email(c.getEmail())
-                .phoneNumber(c.getPhoneNumber())
-                .city(c.getCity())
-                .district(c.getDistrict())
-                .customerRank(c.getCustomerRank())
-                .isActive(c.getIsActive())
-                .accountAgeDays(c.getAccountAgeDays())
-                .createdAt(c.getCreatedAt())
-                .build();
+        return new CustomerResponse(
+                c.getAccId(),
+                c.getCusId(),
+                c.getFullName(),
+                c.getEmail(),
+                c.getPhoneNumber(),
+                c.getCity(),
+                c.getDistrict(),
+                c.getCustomerRank(),
+                c.getIsActive(),
+                c.getAccountAgeDays(),
+                c.getCreatedAt()
+        );
+    }
+
+    private CartResponse mapToCartResponse(Cart cart) {
+        List<CartItemResponse> itemResponses = new ArrayList<>();
+        if (cart.getItems() != null) {
+            for (CartItem item : cart.getItems()) {
+                itemResponses.add(new CartItemResponse(
+                        item.getId() != null ? item.getId().getItemSequence() : 1,
+                        item.getProduct() != null ? item.getProduct().getProductId() : null,
+                        item.getProduct() != null ? item.getProduct().getProductName() : null,
+                        item.getQuantity(),
+                        item.getListPrice(),
+                        item.getItemTotalAmount(),
+                        item.getAddedAt()
+                ));
+            }
+        }
+
+        return new CartResponse(
+                cart.getCartId(),
+                cart.getCustomer() != null ? cart.getCustomer().getAccId() : null,
+                cart.getCustomer() != null ? cart.getCustomer().getFullName() : null,
+                cart.getCartStatus(),
+                cart.getTotalItems(),
+                cart.getTotalAmount(),
+                itemResponses
+        );
     }
 }
-

@@ -1,28 +1,40 @@
 package com.ecomflow.admin.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-import lombok.*;
-
 import java.io.Serializable;
 import java.util.Objects;
 
 /**
- * Khóa phức hợp Composite PK cho bảng sub_products
+ * Khóa phức hợp Composite PK cho SubProduct theo mô hình Java OOP thuần.
+ * Kết hợp subsidiaryId và productId.
  */
-@Embeddable
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class SubProductId implements Serializable {
 
-    @Column(name = "subsidiary_id", length = 32, nullable = false)
     private String subsidiaryId;
-
-    @Column(name = "product_id", length = 32, nullable = false)
     private String productId;
+
+    public SubProductId() {
+    }
+
+    public SubProductId(String subsidiaryId, String productId) {
+        this.subsidiaryId = subsidiaryId;
+        this.productId = productId;
+    }
+
+    public String getSubsidiaryId() {
+        return subsidiaryId;
+    }
+
+    public void setSubsidiaryId(String subsidiaryId) {
+        this.subsidiaryId = subsidiaryId;
+    }
+
+    public String getProductId() {
+        return productId;
+    }
+
+    public void setProductId(String productId) {
+        this.productId = productId;
+    }
 
     @Override
     public boolean equals(Object o) {
@@ -36,5 +48,12 @@ public class SubProductId implements Serializable {
     public int hashCode() {
         return Objects.hash(subsidiaryId, productId);
     }
-}
 
+    @Override
+    public String toString() {
+        return "SubProductId{" +
+                "subsidiaryId='" + subsidiaryId + '\'' +
+                ", productId='" + productId + '\'' +
+                '}';
+    }
+}

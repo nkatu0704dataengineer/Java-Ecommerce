@@ -4,111 +4,186 @@ import com.ecomflow.admin.common.exception.BadRequestException;
 import com.ecomflow.admin.common.exception.ResourceNotFoundException;
 import com.ecomflow.admin.dto.request.ProductCreateRequest;
 import com.ecomflow.admin.dto.response.ProductResponse;
-import com.ecomflow.admin.entity.*;
-import com.ecomflow.admin.repository.BrandRepository;
-import com.ecomflow.admin.repository.CategoryRepository;
-import com.ecomflow.admin.repository.ProductRepository;
-import com.ecomflow.admin.repository.ProductScoreRepository;
+import com.ecomflow.admin.entity.Brand;
+import com.ecomflow.admin.entity.Category;
+import com.ecomflow.admin.entity.Product;
+import com.ecomflow.admin.entity.ProductScore;
 import com.ecomflow.admin.service.CatalogService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.List;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
-@Service
-@RequiredArgsConstructor
-@Transactional(readOnly = true)
+/**
+ * Cài đặt CatalogService bằng Java Collections thuần trên bộ nhớ.
+ */
 public class CatalogServiceImpl implements CatalogService {
 
-    private final ProductRepository productRepository;
-    private final CategoryRepository categoryRepository;
-    private final BrandRepository brandRepository;
-    private final ProductScoreRepository productScoreRepository;
+    private final Map<String, Category> categories = new LinkedHashMap<>();
+    private final Map<String, Brand> brands = new LinkedHashMap<>();
+    private final Map<String, Product> products = new LinkedHashMap<>();
+
+    public CatalogServiceImpl() {
+    }
 
     @Override
-    public Page<ProductResponse> getProducts(String keyword, String categoryId, String brandId, BigDecimal minPrice, BigDecimal maxPrice, Pageable pageable) {
-        Page<Product> products = productRepository.searchProducts(keyword, categoryId, brandId, minPrice, maxPrice, pageable);
-        return products.map(this::mapToResponse);
+    public List<ProductResponse> getProducts(String keyword, String categoryId, String brandId, BigDecimal minPrice, BigDecimal maxPrice) {
+        return products.values().stream()
+                .filter(p -> {
+                    if (keyword != null && !keyword.isBlank()) {
+                        String lowerKw = keyword.toLowerCase();
+                        boolean matchName = p.getProductName() != null && p.getProductName().toLowerCase().contains(lowerKw);
+                        boolean matchId = p.getProductId() != null && p.getProductId().toLowerCase().contains(lowerKw);
+                        if (!matchName && !matchId) return false;
+                    }
+                    if (categoryId != null && !categoryId.isBlank()) {
+                        if (p.getCategory() == null || !categoryId.equalsIgnoreCase(p.getCategory().getCateId())) {
+                            return false;
+                        }
+                    }
+                    if (brandId != null && !brandId.isBlank()) {
+                        if (p.getBrand() == null || !brandId.equalsIgnoreCase(p.getBrand().getBrandId())) {
+                            return false;
+                        }
+                    }
+                    if (minPrice != null && p.getProductListprice() != null && p.getProductListprice().compareTo(minPrice) < 0) {
+                        return false;
+                    }
+                    if (maxPrice != null && p.getProductListprice() != null && p.getProductListprice().compareTo(maxPrice) > 0) {
+                        return false;
+                    }
+                    return true;
+                })
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
     }
 
     @Override
     public ProductResponse getProductById(String productId) {
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm có mã: " + productId));
+        Product product = findProductEntityById(productId);
         return mapToResponse(product);
     }
 
     @Override
-    @Transactional
     public ProductResponse createProduct(ProductCreateRequest request) {
-        if (productRepository.existsById(request.getProductId())) {
-            throw new BadRequestException("Mã sản phẩm [" + request.getProductId() + "] đã tồn tại trên hệ thống!");
+        if (request == null) {
+            throw new BadRequestException("Dữ liệu sản phẩm không được để trống");
+        }
+        if (request.getProductId() == null || request.getProductId().isBlank()) {
+            throw new BadRequestException("Mã sản phẩm không được để trống");
+        }
+        if (products.containsKey(request.getProductId())) {
+            throw new BadRequestException("Mã sản phẩm '" + request.getProductId() + "' đã tồn tại trong hệ thống");
+        }
+        if (request.getProductName() == null || request.getProductName().isBlank()) {
+            throw new BadRequestException("Tên sản phẩm không được để trống");
+        }
+        if (request.getProductListprice() == null || request.getProductListprice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Giá sản phẩm phải lớn hơn 0");
         }
 
-        Category category = categoryRepository.findById(request.getCategoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ngành hàng có mã: " + request.getCategoryId()));
+        Category category = categories.get(request.getCategoryId());
+        if (category == null) {
+            category = new Category(request.getCategoryId(), "Ngành hàng " + request.getCategoryId());
+            categories.put(request.getCategoryId(), category);
+        }
 
-        Brand brand = brandRepository.findById(request.getBrandId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thương hiệu có mã: " + request.getBrandId()));
+        Brand brand = brands.get(request.getBrandId());
+        if (brand == null) {
+            brand = new Brand(request.getBrandId(), "Thương hiệu " + request.getBrandId(), "Việt Nam");
+            brands.put(request.getBrandId(), brand);
+        }
 
-        Product product = Product.builder()
-                .productId(request.getProductId())
-                .productName(request.getProductName())
-                .category(category)
-                .brand(brand)
-                .productListprice(request.getProductListprice())
-                .productWeightG(request.getProductWeightG())
-                .productDescription(request.getProductDescription())
-                .productVersion(request.getProductVersion() != null ? request.getProductVersion() : "Standard")
-                .productStatus("ACTIVE")
-                .productPhotosLink(request.getProductPhotosLink())
-                .build();
+        Product product = new Product(
+                request.getProductId(),
+                request.getProductName(),
+                category,
+                brand,
+                request.getProductListprice()
+        );
+        product.setProductVersion(request.getProductVersion());
+        product.setProductWeightG(request.getProductWeightG());
+        product.setProductDescription(request.getProductDescription());
+        product.setProductPhotosLink(request.getProductPhotosLink());
 
-        // Khởi tạo điểm đánh giá ban đầu 1:1
-        ProductScore score = ProductScore.builder()
-                .productId(product.getProductId())
-                .product(product)
-                .reviewCount(0)
-                .avgRating(BigDecimal.valueOf(5.0))
-                .build();
-
+        ProductScore score = new ProductScore(product.getProductId(), product, 0, new BigDecimal("5.0"));
         product.setScore(score);
-        Product savedProduct = productRepository.save(product);
 
-        return mapToResponse(savedProduct);
+        products.put(product.getProductId(), product);
+        return mapToResponse(product);
     }
 
     @Override
     public List<Category> getAllCategories() {
-        return categoryRepository.findAll();
+        return new ArrayList<>(categories.values());
     }
 
     @Override
     public List<Brand> getAllBrands() {
-        return brandRepository.findAll();
+        return new ArrayList<>(brands.values());
     }
 
-    private ProductResponse mapToResponse(Product product) {
-        return ProductResponse.builder()
-                .productId(product.getProductId())
-                .productName(product.getProductName())
-                .productVersion(product.getProductVersion())
-                .categoryId(product.getCategory() != null ? product.getCategory().getCateId() : null)
-                .categoryName(product.getCategory() != null ? product.getCategory().getCateName() : null)
-                .brandId(product.getBrand() != null ? product.getBrand().getBrandId() : null)
-                .brandName(product.getBrand() != null ? product.getBrand().getBrandName() : null)
-                .productListprice(product.getProductListprice())
-                .avgRating(product.getScore() != null ? product.getScore().getAvgRating() : product.getProductRating())
-                .reviewCount(product.getScore() != null ? product.getScore().getReviewCount() : product.getReviewCount())
-                .productStatus(product.getProductStatus())
-                .productWeightG(product.getProductWeightG())
-                .productDescription(product.getProductDescription())
-                .productPhotosLink(product.getProductPhotosLink())
-                .build();
+    @Override
+    public void addCategory(Category category) {
+        if (category != null && category.getCateId() != null) {
+            categories.put(category.getCateId(), category);
+        }
+    }
+
+    @Override
+    public void addBrand(Brand brand) {
+        if (brand != null && brand.getBrandId() != null) {
+            brands.put(brand.getBrandId(), brand);
+        }
+    }
+
+    @Override
+    public void addProduct(Product product) {
+        if (product != null && product.getProductId() != null) {
+            products.put(product.getProductId(), product);
+            if (product.getCategory() != null) {
+                addCategory(product.getCategory());
+            }
+            if (product.getBrand() != null) {
+                addBrand(product.getBrand());
+            }
+        }
+    }
+
+    @Override
+    public Product findProductEntityById(String productId) {
+        Product product = products.get(productId);
+        if (product == null) {
+            throw new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + productId);
+        }
+        return product;
+    }
+
+    @Override
+    public List<Product> getAllProductEntities() {
+        return new ArrayList<>(products.values());
+    }
+
+    private ProductResponse mapToResponse(Product p) {
+        BigDecimal score = p.getScore() != null ? p.getScore().getAvgRating() : p.getProductRating();
+        Integer reviewCount = p.getScore() != null ? p.getScore().getReviewCount() : p.getReviewCount();
+
+        return new ProductResponse(
+                p.getProductId(),
+                p.getProductName(),
+                p.getProductVersion(),
+                p.getCategory() != null ? p.getCategory().getCateId() : null,
+                p.getCategory() != null ? p.getCategory().getCateName() : null,
+                p.getBrand() != null ? p.getBrand().getBrandId() : null,
+                p.getBrand() != null ? p.getBrand().getBrandName() : null,
+                p.getProductListprice(),
+                score,
+                reviewCount,
+                p.getProductStatus(),
+                p.getProductWeightG(),
+                p.getProductDescription(),
+                p.getProductPhotosLink()
+        );
     }
 }
-

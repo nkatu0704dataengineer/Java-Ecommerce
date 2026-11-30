@@ -1,21 +1,34 @@
 package com.ecomflow.admin.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+/**
+ * DTO yêu cầu gán sản phẩm vào chương trình khuyến mãi.
+ */
 public class AssignProductPromotionRequest {
 
-    @NotBlank(message = "Mã chiến dịch không được để trống")
     private String saleId;
-
-    @NotBlank(message = "Mã sản phẩm không được để trống")
     private String productId;
-}
 
+    public AssignProductPromotionRequest() {
+    }
+
+    public AssignProductPromotionRequest(String saleId, String productId) {
+        this.saleId = saleId;
+        this.productId = productId;
+    }
+
+    public String getSaleId() {
+        return saleId;
+    }
+
+    public void setSaleId(String saleId) {
+        this.saleId = saleId;
+    }
+
+    public String getProductId() {
+        return productId;
+    }
+
+    public void setProductId(String productId) {
+        this.productId = productId;
+    }
+}
