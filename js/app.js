@@ -1,7 +1,6 @@
 /**
  * EcomFlow Admin - Core Application Logic
- * Hỗ trợ Dual-Mode: Tự động phát hiện Backend Spring Boot (:8080) và nạp 100% dữ liệu thực từ CSDL ecomflow_db (SQL Server 2025),
- * tự động dự phòng Mock Data an toàn khi backend chưa khởi động.
+ * Giao diện quản trị tĩnh độc lập (Standalone Frontend) sử dụng dữ liệu mẫu từ EcomMockData.
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -16,9 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
     currentView: "dashboard",
     currentSubsidiary: "ALL",
     data: EcomMockData,
-    charts: {},
-    isLiveApi: false,
-    apiBaseUrl: "http://localhost:8080/api/v1"
+    charts: {}
   };
 
   // ==========================================================================
@@ -65,9 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const initStandaloneStatus = () => {
     const dot = document.getElementById("dbStatusDot");
     const label = document.getElementById("dbStatusLabel");
-    const banner = document.getElementById("liveDbAlertBanner");
 
-    AppState.isLiveApi = false;
     if (dot) {
       dot.className = "bi bi-circle-fill text-success";
       dot.style.fontSize = "9px";
@@ -75,9 +70,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (label) {
       label.className = "fw-semibold text-success";
       label.textContent = "Hệ thống: OOP Mock Data (Standalone)";
-    }
-    if (banner) {
-      banner.classList.add("d-none");
     }
   };
 
@@ -159,43 +151,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================================================
   // 4. EXECUTIVE DASHBOARD MODULE
   // ==========================================================================
-  const renderDashboard = async () => {
-    if (AppState.isLiveApi) {
-      try {
-        const resKpis = await fetch(`${AppState.apiBaseUrl}/dashboard/kpis`);
-        const jsonKpis = await resKpis.json();
-        if (jsonKpis.success && jsonKpis.data) {
-          applyLiveDashboardKPIs(jsonKpis.data);
-        }
-      } catch (e) {
-        console.warn("Error fetching dashboard KPIs:", e);
-      }
-    } else {
-      renderDashboardKPIsMock();
-    }
-
+  const renderDashboard = () => {
+    renderDashboardKPIsMock();
     renderDashboardCharts();
     renderDashboardRecentOrders();
     renderDashboardLowStock();
-  };
-
-  const applyLiveDashboardKPIs = (kpis) => {
-    const kpiRevenueElem = document.getElementById("kpiTotalRevenue");
-    if (kpiRevenueElem && kpis.totalRevenue !== undefined) {
-      kpiRevenueElem.textContent = formatCurrency(kpis.totalRevenue);
-    }
-    const kpiOrdersElem = document.getElementById("kpiTotalOrders");
-    if (kpiOrdersElem && kpis.totalOrders !== undefined) {
-      kpiOrdersElem.textContent = kpis.totalOrders.toLocaleString("vi-VN");
-    }
-    const kpiCustElem = document.getElementById("kpiActiveCustomers");
-    if (kpiCustElem && kpis.activeCustomers !== undefined) {
-      kpiCustElem.textContent = `${kpis.activeCustomers.toLocaleString("vi-VN")} / ${(kpis.totalCustomers || kpis.activeCustomers).toLocaleString("vi-VN")}`;
-    }
-    const kpiStockElem = document.getElementById("kpiLowStock");
-    if (kpiStockElem && kpis.lowStockCount !== undefined) {
-      kpiStockElem.textContent = kpis.lowStockCount.toLocaleString("vi-VN");
-    }
   };
 
   const renderDashboardKPIsMock = () => {
@@ -215,24 +175,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (kpiStockElem) kpiStockElem.textContent = lowStockCount;
   };
 
-  const renderDashboardRecentOrders = async () => {
+  const renderDashboardRecentOrders = () => {
     const tbody = document.getElementById("dashboardRecentOrdersBody");
     if (!tbody) return;
 
-    let orders = [];
-    if (AppState.isLiveApi) {
-      try {
-        const res = await fetch(`${AppState.apiBaseUrl}/orders?page=0&size=5`);
-        const json = await res.json();
-        if (json.success && json.data) {
-          orders = json.data.content || json.data;
-        }
-      } catch (e) {
-        orders = AppState.data.orders.slice(0, 5);
-      }
-    } else {
-      orders = AppState.data.orders.slice(0, 5);
-    }
+    const orders = AppState.data.orders.slice(0, 5);
 
     tbody.innerHTML = orders.map(order => {
       const orderId = order.orderId || order.order_id;
@@ -276,24 +223,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  const renderDashboardLowStock = async () => {
+  const renderDashboardLowStock = () => {
     const tbody = document.getElementById("dashboardLowStockBody");
     if (!tbody) return;
 
-    let items = [];
-    if (AppState.isLiveApi) {
-      try {
-        const res = await fetch(`${AppState.apiBaseUrl}/inventory/sub-products?page=0&size=5`);
-        const json = await res.json();
-        if (json.success && json.data) {
-          items = json.data.content || json.data;
-        }
-      } catch (e) {
-        items = AppState.data.sub_products.filter(sp => sp.quantity < 5).slice(0, 5);
-      }
-    } else {
-      items = AppState.data.sub_products.filter(sp => sp.quantity < 5).slice(0, 5);
-    }
+    const items = AppState.data.sub_products.filter(sp => sp.quantity < 5).slice(0, 5);
 
     tbody.innerHTML = items.map(item => {
       const prodId = item.productId || item.product_id;
@@ -436,7 +370,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================================================
   // 5. PRODUCTS & CATALOG MODULE (712 Products)
   // ==========================================================================
-  const renderProductsTable = async () => {
+  const renderProductsTable = () => {
     const tbody = document.getElementById("productsTableBody");
     if (!tbody) return;
 
@@ -444,32 +378,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const categoryFilter = document.getElementById("productCategoryFilter")?.value || "ALL";
     const brandFilter = document.getElementById("productBrandFilter")?.value || "ALL";
 
-    let products = [];
-    if (AppState.isLiveApi) {
-      tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4"><div class="spinner-border text-danger spinner-border-sm me-2"></div> Đang tải danh sách 712 sản phẩm từ SQL Server...</td></tr>`;
-      try {
-        let url = `${AppState.apiBaseUrl}/products?page=0&size=50`;
-        if (searchTerm) url += `&search=${encodeURIComponent(searchTerm)}`;
-        if (categoryFilter !== "ALL") url += `&categoryId=${encodeURIComponent(categoryFilter)}`;
-        const res = await fetch(url);
-        const json = await res.json();
-        if (json.success && json.data) {
-          products = json.data.content || json.data;
-        }
-      } catch (err) {
-        console.warn("Live products fetch failed, fallback to mock:", err);
-        products = AppState.data.products;
-      }
-    } else {
-      products = AppState.data.products.filter(p => {
-        const pName = (p.product_name || p.productName || "").toLowerCase();
-        const pId = (p.product_id || p.productId || "").toLowerCase();
-        const matchSearch = pName.includes(searchTerm) || pId.includes(searchTerm);
-        const matchCat = categoryFilter === "ALL" || (p.category_id || p.categoryId) === categoryFilter;
-        const matchBrand = brandFilter === "ALL" || (p.brand_id || p.brandId) === brandFilter;
-        return matchSearch && matchCat && matchBrand;
-      });
-    }
+    const products = AppState.data.products.filter(p => {
+      const pName = (p.product_name || p.productName || "").toLowerCase();
+      const pId = (p.product_id || p.productId || "").toLowerCase();
+      const matchSearch = pName.includes(searchTerm) || pId.includes(searchTerm);
+      const matchCat = categoryFilter === "ALL" || (p.category_id || p.categoryId) === categoryFilter;
+      const matchBrand = brandFilter === "ALL" || (p.brand_id || p.brandId) === brandFilter;
+      return matchSearch && matchCat && matchBrand;
+    });
 
     renderProductRows(products);
   };
@@ -582,7 +498,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================================================
   // 6. INVENTORY MODULE (51 Subsidiaries & 28,990 Sub_Products)
   // ==========================================================================
-  const renderInventoryTable = async () => {
+  const renderInventoryTable = () => {
     const tbody = document.getElementById("inventoryTableBody");
     if (!tbody) return;
 
@@ -590,37 +506,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const statusFilter = document.getElementById("inventoryStatusFilter")?.value || "ALL";
     const searchTerm = (document.getElementById("inventorySearchInput")?.value || "").toLowerCase().trim();
 
-    let items = [];
-    if (AppState.isLiveApi) {
-      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4"><div class="spinner-border text-danger spinner-border-sm me-2"></div> Đang tải dữ liệu tồn kho đa chi nhánh từ SQL Server...</td></tr>`;
-      try {
-        let url = `${AppState.apiBaseUrl}/inventory/sub-products?page=0&size=50`;
-        if (branchFilter !== "ALL") url += `&subsidiaryId=${encodeURIComponent(branchFilter)}`;
-        const res = await fetch(url);
-        const json = await res.json();
-        if (json.success && json.data) {
-          items = json.data.content || json.data;
-        }
-      } catch (e) {
-        items = AppState.data.sub_products;
-      }
-    } else {
-      items = AppState.data.sub_products.filter(item => {
-        const subId = item.subsidiary_id || item.subId;
-        const prodId = item.product_id || item.productId;
-        const matchBranch = branchFilter === "ALL" || subId === branchFilter;
-        const matchStatus = statusFilter === "ALL" ||
-          (statusFilter === "OUT" && item.quantity === 0) ||
-          (statusFilter === "LOW" && item.quantity > 0 && item.quantity < 5) ||
-          (statusFilter === "IN_STOCK" && item.quantity >= 5);
+    const items = AppState.data.sub_products.filter(item => {
+      const subId = item.subsidiary_id || item.subId;
+      const prodId = item.product_id || item.productId;
+      const matchBranch = branchFilter === "ALL" || subId === branchFilter;
+      const matchStatus = statusFilter === "ALL" ||
+        (statusFilter === "OUT" && item.quantity === 0) ||
+        (statusFilter === "LOW" && item.quantity > 0 && item.quantity < 5) ||
+        (statusFilter === "IN_STOCK" && item.quantity >= 5);
 
-        const prod = AppState.data.products.find(p => (p.product_id || p.productId) === prodId);
-        const matchSearch = prodId.toLowerCase().includes(searchTerm) ||
-          (prod && (prod.product_name || prod.productName).toLowerCase().includes(searchTerm));
+      const prod = AppState.data.products.find(p => (p.product_id || p.productId) === prodId);
+      const matchSearch = prodId.toLowerCase().includes(searchTerm) ||
+        (prod && (prod.product_name || prod.productName).toLowerCase().includes(searchTerm));
 
-        return matchBranch && matchStatus && matchSearch;
-      });
-    }
+      return matchBranch && matchStatus && matchSearch;
+    });
 
     if (!items || items.length === 0) {
       tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">Không tìm thấy bản ghi tồn kho nào khớp.</td></tr>`;
@@ -711,7 +611,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================================================
   // 7. ORDERS MODULE (3,212 Orders & Payments)
   // ==========================================================================
-  const renderOrdersTable = async () => {
+  const renderOrdersTable = () => {
     const tbody = document.getElementById("ordersTableBody");
     if (!tbody) return;
 
@@ -719,36 +619,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const paymentFilter = document.getElementById("orderPaymentFilter")?.value || "ALL";
     const searchTerm = (document.getElementById("orderSearchInput")?.value || "").toLowerCase().trim();
 
-    let orders = [];
-    if (AppState.isLiveApi) {
-      tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4"><div class="spinner-border text-danger spinner-border-sm me-2"></div> Đang tải 3.212 đơn hàng từ SQL Server...</td></tr>`;
-      try {
-        let url = `${AppState.apiBaseUrl}/orders?page=0&size=50`;
-        if (statusFilter !== "ALL") url += `&status=${encodeURIComponent(statusFilter)}`;
-        const res = await fetch(url);
-        const json = await res.json();
-        if (json.success && json.data) {
-          orders = json.data.content || json.data;
-        }
-      } catch (e) {
-        orders = AppState.data.orders;
-      }
-    } else {
-      orders = AppState.data.orders.filter(order => {
-        const orderId = order.order_id || order.orderId;
-        const custName = order.customer_name || order.customerName || "";
-        const accId = order.acc_id || order.accId || "";
-        const status = order.order_status || order.orderStatus;
-        const method = order.payment?.payment_method || order.paymentMethod;
+    const orders = AppState.data.orders.filter(order => {
+      const orderId = order.order_id || order.orderId;
+      const custName = order.customer_name || order.customerName || "";
+      const accId = order.acc_id || order.accId || "";
+      const status = order.order_status || order.orderStatus;
+      const method = order.payment?.payment_method || order.paymentMethod;
 
-        const matchStatus = statusFilter === "ALL" || status === statusFilter;
-        const matchPayment = paymentFilter === "ALL" || method === paymentFilter;
-        const matchSearch = orderId.toLowerCase().includes(searchTerm) ||
-          custName.toLowerCase().includes(searchTerm) ||
-          accId.toLowerCase().includes(searchTerm);
-        return matchStatus && matchPayment && matchSearch;
-      });
-    }
+      const matchStatus = statusFilter === "ALL" || status === statusFilter;
+      const matchPayment = paymentFilter === "ALL" || method === paymentFilter;
+      const matchSearch = orderId.toLowerCase().includes(searchTerm) ||
+        custName.toLowerCase().includes(searchTerm) ||
+        accId.toLowerCase().includes(searchTerm);
+      return matchStatus && matchPayment && matchSearch;
+    });
 
     if (!orders || orders.length === 0) {
       tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted">Không tìm thấy đơn hàng nào.</td></tr>`;
@@ -809,22 +693,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  const openOrderDetail = async (orderId) => {
-    let order = null;
-    if (AppState.isLiveApi) {
-      try {
-        const res = await fetch(`${AppState.apiBaseUrl}/orders/${orderId}`);
-        const json = await res.json();
-        if (json.success && json.data) {
-          order = json.data;
-        }
-      } catch (e) {
-        console.warn("Could not fetch live order detail:", e);
-      }
-    }
-    if (!order) {
-      order = AppState.data.orders.find(o => (o.order_id || o.orderId) === orderId) || AppState.data.orders[0];
-    }
+  const openOrderDetail = (orderId) => {
+    const order = AppState.data.orders.find(o => (o.order_id || o.orderId) === orderId) || AppState.data.orders[0];
     if (!order) return;
 
     document.getElementById("offcanvasOrderId").textContent = order.orderId || order.order_id || orderId;
@@ -871,10 +741,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  // Expose for Playwright System E2E testing
-  window.openOrderDetail = openOrderDetail;
-  window.navigateTo = navigateTo;
-
   ["orderStatusFilter", "orderPaymentFilter", "orderSearchInput"].forEach(id => {
     document.getElementById(id)?.addEventListener("input", renderOrdersTable);
     document.getElementById(id)?.addEventListener("change", renderOrdersTable);
@@ -883,24 +749,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================================================
   // 8. PROMOTIONS MODULE (80 Campaigns)
   // ==========================================================================
-  const renderPromotionsTable = async () => {
+  const renderPromotionsTable = () => {
     const tbody = document.getElementById("promotionsTableBody");
     if (!tbody) return;
 
-    let promos = [];
-    if (AppState.isLiveApi) {
-      try {
-        const res = await fetch(`${AppState.apiBaseUrl}/promotions?page=0&size=50`);
-        const json = await res.json();
-        if (json.success && json.data) {
-          promos = json.data.content || json.data;
-        }
-      } catch (e) {
-        promos = AppState.data.program_sales;
-      }
-    } else {
-      promos = AppState.data.program_sales;
-    }
+    const promos = AppState.data.program_sales;
 
     tbody.innerHTML = promos.map(prog => {
       const id = prog.progId || prog.sale_id;
@@ -946,36 +799,20 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================================================
   // 9. CUSTOMERS & CARTS MODULE (2,402 Customers)
   // ==========================================================================
-  const renderCustomersTable = async () => {
+  const renderCustomersTable = () => {
     const tbody = document.getElementById("customersTableBody");
     if (!tbody) return;
 
     const rankFilter = document.getElementById("customerRankFilter")?.value || "ALL";
     const searchTerm = (document.getElementById("customerSearchInput")?.value || "").toLowerCase().trim();
 
-    let customers = [];
-    if (AppState.isLiveApi) {
-      tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4"><div class="spinner-border text-danger spinner-border-sm me-2"></div> Đang nạp danh sách 2.402 khách hàng từ SQL Server...</td></tr>`;
-      try {
-        let url = `${AppState.apiBaseUrl}/customers?page=0&size=50`;
-        if (searchTerm) url += `&search=${encodeURIComponent(searchTerm)}`;
-        const res = await fetch(url);
-        const json = await res.json();
-        if (json.success && json.data) {
-          customers = json.data.content || json.data;
-        }
-      } catch (e) {
-        customers = AppState.data.customers;
-      }
-    } else {
-      customers = AppState.data.customers.filter(c => {
-        const rank = c.customer_rank || "BRONZE";
-        const matchRank = rankFilter === "ALL" || rank === rankFilter;
-        const fullName = `${c.last_name || ''} ${c.first_name || ''}`.toLowerCase();
-        const matchSearch = fullName.includes(searchTerm) || (c.email || '').toLowerCase().includes(searchTerm) || (c.acc_id || '').toLowerCase().includes(searchTerm);
-        return matchRank && matchSearch;
-      });
-    }
+    const customers = AppState.data.customers.filter(c => {
+      const rank = c.customer_rank || "BRONZE";
+      const matchRank = rankFilter === "ALL" || rank === rankFilter;
+      const fullName = `${c.last_name || ''} ${c.first_name || ''}`.toLowerCase();
+      const matchSearch = fullName.includes(searchTerm) || (c.email || '').toLowerCase().includes(searchTerm) || (c.acc_id || '').toLowerCase().includes(searchTerm);
+      return matchRank && matchSearch;
+    });
 
     if (!customers || customers.length === 0) {
       tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted">Không tìm thấy khách hàng nào.</td></tr>`;
@@ -1080,24 +917,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================================================
   // 10. REVIEWS & EMPLOYEES MODULE
   // ==========================================================================
-  const renderReviewsTable = async () => {
+  const renderReviewsTable = () => {
     const container = document.getElementById("reviewsCardsContainer");
     if (!container) return;
 
-    let reviews = [];
-    if (AppState.isLiveApi) {
-      try {
-        const res = await fetch(`${AppState.apiBaseUrl}/reviews?page=0&size=20`);
-        const json = await res.json();
-        if (json.success && json.data) {
-          reviews = json.data.content || json.data;
-        }
-      } catch (e) {
-        reviews = AppState.data.reviews;
-      }
-    } else {
-      reviews = AppState.data.reviews;
-    }
+    const reviews = AppState.data.reviews;
 
     container.innerHTML = reviews.map(r => {
       const reviewId = r.reviewId || r.review_id;
@@ -1150,24 +974,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }).join("");
   };
 
-  const renderEmployeesTable = async () => {
+  const renderEmployeesTable = () => {
     const tbody = document.getElementById("employeesTableBody");
     if (!tbody) return;
 
-    let emps = [];
-    if (AppState.isLiveApi) {
-      try {
-        const res = await fetch(`${AppState.apiBaseUrl}/employees?page=0&size=50`);
-        const json = await res.json();
-        if (json.success && json.data) {
-          emps = json.data.content || json.data;
-        }
-      } catch (e) {
-        emps = AppState.data.employees;
-      }
-    } else {
-      emps = AppState.data.employees;
-    }
+    const emps = AppState.data.employees;
 
     tbody.innerHTML = emps.map(emp => {
       const id = emp.empId || emp.employee_id;

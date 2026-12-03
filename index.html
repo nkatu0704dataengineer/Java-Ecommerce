@@ -141,7 +141,7 @@
         <div class="branch-selector-pill">
           <i class="bi bi-geo-alt-fill"></i>
           <select id="topbarBranchSelect" title="Chọn góc nhìn Chi nhánh">
-            <option value="ALL">Toàn Hệ Thống (51 Chi Nhánh)</option>
+            <option value="ALL">Toàn Hệ Thống</option>
           </select>
         </div>
 
@@ -164,10 +164,6 @@
 
     <!-- Content Viewport -->
     <main class="content-body">
-      <!-- Live DB Connection Guidance Banner (Ẩn trong chế độ độc lập) -->
-      <div id="liveDbAlertBanner" class="alert alert-warning alert-dismissible fade show mb-4 border-0 shadow-sm d-none" role="alert" style="display: none !important;">
-      </div>
-
       <!-- ==================================================================
            VIEW 1: EXECUTIVE DASHBOARD
            ================================================================== -->
@@ -176,11 +172,11 @@
         <div class="d-flex justify-content-between align-items-center mb-4">
           <div>
             <h4 class="fw-bold mb-1">Executive Dashboard Tổng Quan</h4>
-            <p class="text-muted mb-0 small">Báo cáo hiệu suất kinh doanh & điều phối chuỗi cung ứng thời gian thực.</p>
+            <p class="text-muted mb-0 small">Báo cáo hiệu suất kinh doanh & điều phối chuỗi cung ứng</p>
           </div>
           <div>
             <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fw-semibold">
-              <i class="bi bi-clock-history"></i> Dữ liệu cập nhật: Thời gian thực
+              <i class="bi bi-clock-history"></i> 
             </span>
           </div>
         </div>
@@ -296,7 +292,7 @@
             <div class="card-custom p-4 h-100">
               <div class="mb-3">
                 <h6 class="fw-bold mb-1">Top Chi Nhánh Dẫn Đầu Doanh Số</h6>
-                <small class="text-muted">Doanh thu phân bổ theo 51 Showroom</small>
+                <small class="text-muted">Doanh thu phân bổ theo chi nhánh</small>
               </div>
               <div style="height: 270px; position: relative;">
                 <canvas id="chartTopBranches"></canvas>
@@ -434,7 +430,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
           <div>
             <h4 class="fw-bold mb-1">Tồn Kho Đa Chi Nhánh</h4>
-            <p class="text-muted mb-0 small">Điều phối mạng lưới 51 Showroom với gần 29.000 dòng tồn kho (`subsidiaries`, `sub_products`)</p>
+            <p class="text-muted mb-0 small">Điều phối mạng lưới đa chi nhánh và bản ghi tồn kho (`subsidiaries`, `sub_products`)</p>
           </div>
           <div class="d-flex gap-2">
             <button class="btn btn-outline-red" data-bs-toggle="modal" data-bs-target="#stockAdjustModal">
@@ -449,7 +445,7 @@
             <div class="col-12 col-md-4">
               <label class="form-label small fw-bold text-muted mb-1">Chi nhánh quản lý:</label>
               <select id="inventoryBranchFilter" class="form-select">
-                <option value="ALL">Tất cả 51 chi nhánh toàn quốc</option>
+                <option value="ALL">Tất cả chi nhánh toàn quốc</option>
               </select>
             </div>
             <div class="col-6 col-md-3">
@@ -661,7 +657,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
           <div>
             <h4 class="fw-bold mb-1">Đánh Giá Khách Hàng & Danh Bạ Nhân Sự</h4>
-            <p class="text-muted mb-0 small">Kiểm duyệt 5.459 đánh giá CSKH và quản lý 409 nhân viên theo 51 chi nhánh (`reviews`, `employees`)</p>
+            <p class="text-muted mb-0 small">Kiểm duyệt các bản đánh giá CSKH và quản lý nhân viên theo chi nhánh</p>
           </div>
         </div>
 
